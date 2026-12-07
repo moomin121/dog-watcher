@@ -132,30 +132,42 @@ for (const ref of [...christmas.matchAll(/(?:src|href)=["']([^"'#?]+)(?:\?[^"']*
 for (const level of ['wallpaper-dim', 'wallpaper-low', 'wallpaper-mid', 'wallpaper-bright']) {
   assert.ok(exists(`themes/christmas/assets/${level}.png`), `missing christmas wallpaper level: ${level}`);
 }
-// 月相独立于市集灯光，礼物插画与卡片内容均从当前主题加载。
-assert.match(christmas, /id="moonPhaseEdge"/);
-assert.match(christmas, /<button id="christmasGift"/);
-assert.match(christmas, /<dialog id="giftDialog"/);
-assert.doesNotMatch(christmas, /wallpaper-layer wallpaper-goal/);
-for (const name of ['app', 'snow', 'stats', 'reward', 'reward-catalog']) {
-  const file = `themes/christmas/${name}.js`;
+// 达标奖励层：达到目标字数仍是原四档最亮图，超出一个字才换满月市集新图
+assert.match(christmas, /wallpaper-layer wallpaper-goal/);
+assert.ok(exists('themes/christmas/assets/wallpaper-goal.jpg'), 'missing christmas goal wallpaper');
+assert.match(source('themes/christmas/app.js'), /--winter-bg-goal.*count > brightCount/);
+// 奖励壁纸必须与四档壁纸同尺寸（1672×941），否则同宽度适应下构图比例不一致
+function jpegSize(path) {
+  const buf = fs.readFileSync(path);
+  let i = 2;
+  while (i < buf.length - 9) {
+    if (buf[i] !== 0xff) { i++; continue; }
+    const marker = buf[i + 1];
+    if (marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd9) || marker === 0x01) { i += 2; continue; }
+    const len = buf.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { width: buf.readUInt16BE(i + 7), height: buf.readUInt16BE(i + 5) };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+function pngSize(path) {
+  const buf = fs.readFileSync(path);
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+}
+const goalDims = jpegSize(local('themes/christmas/assets/wallpaper-goal.jpg'));
+const tierDims = pngSize(local('themes/christmas/assets/wallpaper-bright.png'));
+assert.deepEqual(goalDims, tierDims, `goal wallpaper ${JSON.stringify(goalDims)} must match tier wallpaper ${JSON.stringify(tierDims)}`);
+assert.deepEqual(goalDims, { width: 1672, height: 941 });
+for (const file of ['themes/christmas/app.js', 'themes/christmas/snow.js', 'themes/christmas/stats.js']) {
   new vm.Script(source(file), { filename: file });
 }
-const rewardContext = { window: {} };
-vm.runInNewContext(source('themes/christmas/reward-catalog.js'), rewardContext);
-const { items: relics, blessings } = rewardContext.window.ChristmasRewardCatalog;
-assert.equal(relics.length, 20);
-assert.equal(new Set(relics.map(item => item.id)).size, 20);
-assert.equal(blessings.length, 20);
-for (const { id, book, name, note } of relics) {
-  assert.ok(book && name && note, `missing gift content: ${id}`);
-  assert.ok(exists(`themes/christmas/assets/relics/${id}.svg`), `missing gift art: ${id}`);
-}
-assert.ok(exists('themes/christmas/assets/christmas-hand.ttf'));
 console.log('PASS: christmas dark route, word-count wallpaper gradient, snow layer and asset references');
 
 // —— 圣诞页目录：与其他页面共用同一结构，仅深浅取色差异（:root 映射到主题变量）——
 const christmasStyles = source('themes/christmas/styles.css');
+assert.match(christmasStyles, /\.wallpaper-goal\{background-image:url\("assets\/wallpaper-goal\.jpg\?v=\d+"\)\}/); // 达标奖励层贴图（带缓存版本号）
 assert.match(christmasStyles, /--ink:var\(--text\)/);
 assert.match(christmasStyles, /--ink-49:var\(--muted\)/);
 assert.match(christmasStyles, /--brand-weak:var\(--selected-bg\)/);
