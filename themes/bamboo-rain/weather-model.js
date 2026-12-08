@@ -6,6 +6,14 @@
     motion: true, sound: true, creatures: true, volume: 25
   });
   const NAMES = ['竹林雨声', '白云漩涡', '祥云雷鸣', '神兽掠云'];
+  // Lightning begins with the auspicious clouds and keeps flashing while the creatures pass.
+  const LIGHTNING_STAGES = Object.freeze([2, 3]);
+  // One name per word-count stage. Stage 1 plays phase b (rising mist) then c (the condensing whirl);
+  // stage 2 adds the rainbow of phase d; stage 3 keeps the lightning and adds the creatures of phase e.
+  const PHASES = Object.freeze(['rain', 'mist', 'rainbow', 'creatures']);
+  function phaseFor(stage) {
+    return PHASES[Math.min(PHASES.length - 1, Math.max(0, stage))];
+  }
   const CREATURES = ['dragon', 'phoenix', 'koi'];
   const CREATURE_AREA_SCALE = 50;
   const WINDOW_MS = 8000;
@@ -99,7 +107,7 @@
     }
   }
 
-  const api = { NAMES, CREATURES, CREATURE_AREA_SCALE, creaturePose, parseSettings, validThresholds, stageFor, editEffect, WeatherPace, clamp, smooth, approach };
+  const api = { NAMES, CREATURES, CREATURE_AREA_SCALE, LIGHTNING_STAGES, PHASES, phaseFor, creaturePose, parseSettings, validThresholds, stageFor, editEffect, WeatherPace, clamp, smooth, approach };
   if (typeof module !== 'undefined') module.exports = api;
   else root.BambooWeatherModel = api;
 })(globalThis);

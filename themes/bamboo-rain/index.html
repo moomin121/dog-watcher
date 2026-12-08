@@ -6,14 +6,16 @@
   <meta name="theme-color" content="#122c29">
   <title>竹雨生祥 · 动态码字主题</title>
   <link rel="stylesheet" href="../coastal-road/styles.css?v=11">
-  <link rel="stylesheet" href="theme.css?v=4">
+  <link rel="stylesheet" href="theme.css?v=5">
   <script src="../coastal-road/stats.js?v=3" defer></script>
-  <script src="weather-model.js?v=7" defer></script>
-  <script src="scene.js?v=14" defer></script>
+  <script src="weather-model.js?v=8" defer></script>
+  <script src="cloud-volume.js?v=1" defer></script>
+  <script src="scene.js?v=15" defer></script>
   <script src="assets/rain-recording.js?v=1" defer></script>
   <script src="assets/thunder-recording.js?v=1" defer></script>
   <script src="audio.js?v=9" defer></script>
-  <script src="weather.js?v=12" defer></script>
+  <script src="sidebar-mist.js?v=1" defer></script>
+  <script src="weather.js?v=13" defer></script>
   <script src="../../shared/writer-indent.js" defer></script>
   <script src="app.js?v=1" defer></script>
   <link rel="stylesheet" href="../../shared/site-nav.css?v=14">
@@ -73,6 +75,7 @@
         <svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.5 1 2 6l4.5 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <aside class="sidebar" aria-label="站点目录">
+        <canvas class="sidebar-mist" aria-hidden="true"></canvas>
         <div class="chapter-sidebar"></div>
       </aside>
       <section class="center">

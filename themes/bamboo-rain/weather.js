@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { NAMES, CREATURES, validThresholds, parseSettings, stageFor, editEffect, WeatherPace, clamp, approach } =
+  const { NAMES, CREATURES, LIGHTNING_STAGES, validThresholds, parseSettings, stageFor, editEffect, WeatherPace, clamp, approach } =
     window.BambooWeatherModel;
   const { countWords } = window.MeadowStats;
   const $ = id => document.getElementById(id);
@@ -19,6 +19,8 @@
   const previewPace = new WeatherPace();
   const canvas = $('weatherCanvas');
   const scene = new window.BambooScene(canvas);
+  const mist = new window.BambooSidebarMist(document.querySelector('.sidebar'));
+  const lightning = () => LIGHTNING_STAGES.includes(level);
   const sound = new window.BambooAudio();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const dialog = $('themeDialog');
@@ -31,7 +33,7 @@
   let level = actualStage, cloudSince = -32, time = 0, frameId = 0, last = null;
   let strength = 0, direction = 1;
   let cloud = Number(level >= 1), sunny = Number(level >= 2), size = cloudSize();
-  let nextStrike = level === 2 ? 2.5 : 8, strike = null, pendingThunder = null, firstStrike = level === 2;
+  let nextStrike = lightning() ? 2.5 : 8, strike = null, lastStrikeAt = -Infinity, pendingThunder = null, firstStrike = level === 2;
   let nextFlight = 6, flight = null, creatureIndex = 0, openingPasses = 0, slowFrames = 0;
 
   function progress() {
@@ -57,7 +59,7 @@
     openingPasses = opening && level === 3 ? CREATURES.length : 0;
     creatureIndex = 0;
     nextFlight = Math.max(time + (openingPasses ? 2.4 : 8), cloudSince + 8);
-    firstStrike = level === 2;
+    firstStrike = lightning();
     nextStrike = time + (opening ? 2.2 : 6);
   }
 
@@ -115,9 +117,10 @@
       sunny = approach(sunny, Number(level >= 2 && gathered >= .12), dt, level >= 2 ? 2.1 : .58);
       if (sunny < .006 && level < 2) sunny = 0;
       size = approach(size, cloudSize(), dt, 1.15);
-      if (level === 2 && time >= nextStrike && gathered >= .22 && sunny >= .35) {
+      if (lightning() && time >= nextStrike && gathered >= .22 && sunny >= .35) {
         const near = firstStrike || Math.random() < .45;
         const side = firstStrike ? .40 + Math.random() * .20 : .26 + Math.random() * .51;
+        lastStrikeAt = time;
         strike = {
           start: time, seed: Math.floor(Math.random() * 2147483647),
           side
@@ -137,6 +140,8 @@
         const kind = CREATURES[creatureIndex];
         const duration = kind === 'dragon' ? 12 : 10.5;
         flight = { kind, start: time, progress: 0, opacity: 1, duration, called: false };
+        // Lightning announces each creature as it breaks out of the cloud.
+        nextStrike = Math.min(nextStrike, time + 1.1);
         creatureIndex = (creatureIndex + 1) % CREATURES.length;
         openingPasses = Math.max(0, openingPasses - 1);
         nextFlight = time + duration + (openingPasses ? 1.7 : 24);
@@ -166,6 +171,8 @@
     slowFrames = performance.now() - beforeDraw > 22 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
     if (slowFrames >= 8) scene.quality = .66;
     sound.update(settings, frame);
+    // Mist only exists once the rain has raised it (phase b onward), so phase a stays clear.
+    mist.render(cloud, time);
     const animating = moving && (level >= 1 || cloud > .005 || flight || scene.particles.length > 0);
     if (animating || strength > 0 || desired > 0) schedule();
     else last = null;
@@ -325,7 +332,7 @@
     pendingThunder = null;
     openingPasses = 0;
     nextFlight = time + 6;
-    firstStrike = level === 2;
+    firstStrike = lightning();
     nextStrike = time + 13;
   }
   function resume() {
@@ -359,4 +366,12 @@
   progress();
   schedule();
   window.BambooWeather = { commit };
+  // Assertion probe for the browser smoke test.
+  window.BambooWeatherProbe = () => ({
+    level, cloud, sunny, size, time, cloudAge: cloudAge(), gathered: scene.gatheredCloud(cloudAge()),
+    sprites: scene.sprites.length, strike: Boolean(strike), flight: flight ? flight.kind : null,
+    flightProgress: flight ? flight.progress : null, sinceStrike: time - lastStrikeAt,
+    mist: mist.level(), phase: window.BambooWeatherModel.phaseFor(level)
+  });
+  function cloudAge() { return time - cloudSince; }
 })();

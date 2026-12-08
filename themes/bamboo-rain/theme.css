@@ -40,7 +40,29 @@
   flex: 0 0 clamp(92px, 16vh, 174px);
   pointer-events: none;
 }
-.app .editor { padding-top: clamp(22px, 4vh, 48px); }
+/* The sidebar is a pane of misted glass: the forest shows through and mist drifts up inside it. */
+.app .sidebar {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(17, 46, 40, .46), rgba(9, 31, 28, .60));
+  backdrop-filter: blur(8px) saturate(1.14);
+  -webkit-backdrop-filter: blur(8px) saturate(1.14);
+}
+.sidebar-mist {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.app .sidebar .chapter-sidebar { position: relative; z-index: 1; }
+.app .sidebar .site-nav-item,
+.app .sidebar .site-nav-folder-head,
+.app .sidebar .cs-search input { text-shadow: 0 1px 2px rgba(5, 22, 20, .6); }
+.app .editor { padding-top: clamp(34px, 5.5vh, 60px); }
+/* Reserve a taller sky band so the cloud layer overhead has room to thicken. */
+.app .center::before { flex-basis: clamp(120px, 19vh, 210px); }
 
 .chapter-kicker, .title-input, .body-input, .end-mark {
   text-shadow: 0 1px 2px #091e1b, 0 0 7px #102e28b3;
