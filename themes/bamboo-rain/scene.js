@@ -1,8 +1,6 @@
 (() => {
   'use strict';
   const { clamp, smooth, creaturePose, CREATURE_AREA_SCALE } = window.BambooWeatherModel;
-  const { buildCloud } = window.BambooCloudVolume;
-  const SPRITES = 6;
   const TAU = Math.PI * 2;
   const mix = (a, b, t) => a + (b - a) * t;
   const wave = (time, speed, phase) => Math.sin(time * speed + phase);
@@ -34,28 +32,86 @@
       + .15 * sample(x * 4, y * 4) + .10 * sample(x * 8, y * 8);
   }
 
-  // A tall, translucent breath of mist. Unlike the cloud sprites it has no body and never casts shadow.
   function mistTexture() {
-    const size = 256;
-    const canvas = surface(size, size);
+    const canvas = surface(390, 152);
     const ctx = canvas.getContext('2d');
-    const image = ctx.createImageData(size, size);
-    const noise = field(318), streaks = field(921);
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const u = x / size * 2 - 1, v = y / size * 2 - 1;
-        const d = Math.hypot(u, v);
-        const body = noise(u * 4.2 + 3, v * 1.5 + 1);
-        const fiber = streaks(u * 13 + 9, v * 2.6 + 4);
-        const i = (y * size + x) * 4;
-        image.data[i] = 208;
-        image.data[i + 1] = 230;
-        image.data[i + 2] = 228;
-        image.data[i + 3] = 235 * smooth((1 - d) * 1.45) * smooth((body * .58 + fiber * .42 - .36) * 2.8);
+    const image = ctx.createImageData(canvas.width, canvas.height);
+    const noise = field(318);
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        const u = x / canvas.width, v = y / canvas.height;
+        const n = noise(u * 9, v * 3.5);
+        const d = Math.hypot((u - .5) * 2, (v - .5) * 2.2);
+        const light = clamp(.12 + n * .91 - v * .22);
+        const i = (y * canvas.width + x) * 4;
+        image.data[i] = mix(184, 255, light);
+        image.data[i + 1] = mix(204, 255, light);
+        image.data[i + 2] = mix(222, 255, light);
+        image.data[i + 3] = 245 * smooth((1.10 - d) * 1.73) * smooth((n - .13) * 2.7);
       }
     }
     ctx.putImageData(image, 0, 0);
     return canvas;
+  }
+
+  const cloudColors = ['#ff9bb3', '#ffbf93', '#ffe597', '#b0efbb', '#9deaf1', '#b0bdff', '#dfaaff'];
+
+  function tintCloud(image, color, opacity, cached) {
+    const width = Math.min(image.naturalWidth || image.width, 640);
+    const height = Math.round(width * (image.naturalHeight || image.height) / (image.naturalWidth || image.width));
+    const buffer = cached ?? surface(width, height);
+    const ctx = buffer.getContext('2d');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(image, 0, 0, buffer.width, buffer.height);
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, buffer.width, buffer.height);
+    return buffer;
+  }
+
+  function referenceCloud(image) {
+    // The attachment also contains a faint white frame outside the cloud itself.
+    const width = 517;
+    const height = 320;
+    const canvas = surface(width, height);
+    canvas.getContext('2d').drawImage(image, 29, 12, width, height, 0, 0, width, height);
+    return canvas;
+  }
+
+  function mistFrames(source) {
+    const frameCount = 17;
+    const strips = 36;
+    const width = source.width, height = source.height;
+    const pad = Math.ceil(height * .31);
+    return Array.from({ length: frameCount }, (_, frameIndex) => {
+      const amount = frameIndex / (frameCount - 1);
+      const frame = surface(width, height + pad * 2);
+      const ctx = frame.getContext('2d');
+      const bend = u => {
+        const tail = smooth((u - .33) / .67);
+        const curl = Math.sin(tail * TAU * .73 + amount * 2.5);
+        return height * amount * (curl * .20 * tail - tail * .055);
+      };
+      for (let i = 0; i < strips; i++) {
+        const from = Math.round(i * width / strips);
+        const to = Math.round((i + 1) * width / strips);
+        const stripWidth = to - from;
+        const left = from / width;
+        const right = to / width;
+        const center = (left + right) / 2;
+        const tail = smooth((center - .32) / .68);
+        const billow = Math.sin(center * TAU + amount * 3.1) * .105 * amount;
+        const thickness = height * (1 + billow - amount * tail * .59);
+        // Each column owns whole pixels, so neighboring strips do not double the cloud's alpha.
+        ctx.setTransform(1, (bend(right) - bend(left)) / stripWidth, 0, 1,
+          from, frame.height / 2 + bend(left));
+        ctx.drawImage(source, from, 0, stripWidth, height, 0, -thickness / 2, stripWidth, thickness);
+      }
+      return frame;
+    });
   }
 
   function foregroundBamboo(image, mask) {
@@ -68,6 +124,54 @@
     ctx.globalCompositeOperation = 'destination-in';
     ctx.drawImage(mask, 0, 0);
     return canvas;
+  }
+
+  function spiralTextures() {
+    const size = 544;
+    const white = surface(size, size);
+    const colored = surface(size, size);
+    const whiteContext = white.getContext('2d');
+    const colorContext = colored.getContext('2d');
+    const whitePixels = whiteContext.createImageData(size, size);
+    const colorPixels = colorContext.createImageData(size, size);
+    const noise = field(15079);
+    const palette = cloudColors.map(color => [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16)));
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = x * 2 / size - 1;
+        const v = y * 2 / size - 1;
+        const radius = Math.hypot(u, v);
+        if (radius > 1 || radius < .10) continue;
+
+        const angle = Math.atan2(v, u);
+        const texture = noise(u * 8.3 + 12, v * 8.3 + 12);
+        const wisps = noise(u * 19.3 + 9, v * 19.3 + 9);
+        const phase = angle - radius * 8.1 + (texture - .5) * 1.34;
+        const main = (.5 + .5 * Math.cos(phase)) ** 2.2;
+        const inner = (.5 + .5 * Math.cos(phase + 2.38)) ** 3.1;
+        const strands = Math.max(main, inner * .69);
+        const fade = smooth((radius - .12) / .16) * smooth((1 - radius) / .25);
+        const volume = smooth((texture * .78 + wisps * .22 - .11) / .67);
+        const opacity = clamp(fade * strands * volume * 1.55);
+        const litSide = noise(u * 8.3 + 11.77, v * 8.3 + 11.66);
+        const ridgeLight = clamp(.50 + (texture - litSide) * 2.8);
+        const light = mix(127, 251, clamp(volume * .63 + ridgeLight * .47));
+        const hue = fraction(angle / TAU + radius * .32) * palette.length;
+        const index = Math.floor(hue);
+        const offset = (y * size + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          const whiteChannel = clamp(light + c * 4, 0, 255);
+          const pigment = mix(palette[index][c], palette[(index + 1) % palette.length][c], smooth(hue - index));
+          whitePixels.data[offset + c] = whiteChannel;
+          const illuminatedPigment = pigment * mix(.77, 1.03, ridgeLight);
+          colorPixels.data[offset + c] = mix(whiteChannel, illuminatedPigment, mix(.58, .87, volume));
+        }
+        whitePixels.data[offset + 3] = colorPixels.data[offset + 3] = opacity * 255;
+      }
+    }
+    whiteContext.putImageData(whitePixels, 0, 0);
+    colorContext.putImageData(colorPixels, 0, 0);
+    return { white, colored };
   }
 
   function curve(start, first, second, end, t) {
@@ -146,32 +250,34 @@
       this.spawn = 0;
       this.quality = 1;
       this.assets = {};
-      const spriteFiles = Object.fromEntries(Object.entries(creatureArt).map(([kind, { file }]) => [kind, file]));
-      spriteFiles.forest = 'forest-clear.webp';
-      spriteFiles.canopy = 'bamboo-canopy.webp';
+      const spriteFiles = {
+        ...Object.fromEntries(Object.entries(creatureArt).map(([kind, {file}]) => [kind, file])),
+        mist: 'mist-reference.png',
+        forest: 'forest-clear.webp', canopy: 'bamboo-canopy.webp'
+      };
       for (const [key, filename] of Object.entries(spriteFiles)) {
         const image = new Image();
         image.addEventListener('load', () => {
           this.assets[key] = image;
-          if (this.assets.forest && this.assets.canopy && !this.bamboo) {
+          if ((key === 'canopy' || key === 'forest') && this.assets.forest && this.assets.canopy) {
             this.bamboo = foregroundBamboo(this.assets.forest, this.assets.canopy);
-            window.dispatchEvent(new Event('resize'));
           }
+          if (key === 'mist' || this.bamboo) window.dispatchEvent(new Event('resize'));
         }, { once: true });
         image.src = 'assets/' + filename;
       }
-      this.sprites = [];
-      this.flash = 0;
       const wind = random(73691);
-      // Rising mist columns: each one lifts from the rain, bends toward the sky band and feeds the cloud overhead.
-      this.streams = Array.from({ length: 14 }, (_, i) => ({
-        near: i % 3 === 0,
-        lane: fraction(i * .618 + .07),
-        duration: mix(6.5, 9.5, wind()),
-        delay: i < 5 ? i * .5 : mix(2.5, 9, wind()),
+      this.streams = Array.from({ length: 16 }, (_, i) => ({
+        edge: ['left', 'bottom', 'right', 'bottom'][i % 4],
+        near: i % 8 >= 4,
+        hugEdge: i % 4 === 3,
+        duration: mix(11, 17, wind()),
+        delay: i < 4 ? i * .16 : mix(1.8, 11, wind()),
         phase: wind() * TAU,
-        span: mix(.055, .105, wind()),
-        density: mix(.45, .9, wind())
+        lane: wind(),
+        span: mix(.23, .44, wind()),
+        loft: mix(.72, 1.25, wind()),
+        density: mix(.36, .75, wind())
       }));
       this.streamDensity = this.streams.reduce((total, stream) => total + stream.density, 0);
     }
@@ -252,45 +358,35 @@
     }
 
     cloudTextures() {
-      // Volumetric sprites cost about 80 ms each, so build at most one per frame.
-      if (this.sprites.length < SPRITES) {
-        const i = this.sprites.length;
-        this.sprites.push(buildCloud({
-          seed: 9176 + i * 613, lobes: 9 + i * 2 % 5, hueOffset: i * .37, raggedness: .11 + i % 3 * .025
-        }));
-      }
+      if (this.whiteMists && (this.paintedMist || !this.assets.mist)) return;
+      this.paintedMist = Boolean(this.assets.mist);
+      const source = this.paintedMist ? referenceCloud(this.assets.mist) : mistTexture();
+      this.whiteMists = mistFrames(source);
+      this.colorMists = [];
     }
 
-    // Draw one volumetric cloud. `span` is its width; haze blends toward the distant bank tint.
-    puff(ctx, x, y, span, opacity, { colorMix = 0, haze = 0, tilt = 0, morph = 0, flip = false, stretch = 1 } = {}) {
-      if (opacity <= .003 || !this.sprites.length) return;
-      const sprite = this.sprites[Math.round(clamp(morph) * (this.sprites.length - 1))];
-      const height = span * sprite.height / sprite.width * stretch;
-      const box = [-span / 2, -height / 2, span, height];
-      let flash = 0;
-      if (this.flash) {
-        flash = this.flash.amount * (1 - smooth((Math.abs(x - this.flash.x) - this.w * .15) / (this.w * .55)));
-      }
+    puff(ctx, x, y, width, height, opacity, { colorMix = 0, hue = 0, tilt = 0, morph = 0, flip = false } = {}) {
+      if (opacity <= .003) return;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(tilt);
       if (flip) ctx.scale(-1, 1);
-      if (haze < .99) {
-        ctx.globalAlpha = opacity * (1 - haze);
-        ctx.drawImage(sprite.white, ...box);
+      const frameIndex = Math.round(clamp(morph) * (this.whiteMists.length - 1));
+      const frame = this.whiteMists[frameIndex];
+      // Include the extra height reserved for the curling tail without flattening the original cloud.
+      const borderedHeight = height * 1.62;
+      if (colorMix < .99) {
+        ctx.globalAlpha = opacity * (1 - colorMix * .57);
+        ctx.drawImage(frame, -width / 2, -borderedHeight / 2, width, borderedHeight);
       }
-      if (haze > .003) {
-        ctx.globalAlpha = opacity * haze;
-        ctx.drawImage(sprite.haze, ...box);
-      }
-      if (colorMix > .003) {
-        ctx.globalAlpha = opacity * colorMix * .92;
-        ctx.drawImage(sprite.colored, ...box);
-      }
-      if (flash > .003) {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = opacity * flash * .6;
-        ctx.drawImage(sprite.white, ...box);
+      if (colorMix > .005) {
+        ctx.globalAlpha = opacity * colorMix * .70;
+        let tinted = this.colorMists[hue];
+        if (tinted?.frame !== frame) {
+          tinted = { frame, surface: tintCloud(frame, cloudColors[hue], .36, tinted?.surface) };
+          this.colorMists[hue] = tinted;
+        }
+        ctx.drawImage(tinted.surface, -width / 2, -borderedHeight / 2, width, borderedHeight);
       }
       ctx.restore();
     }
@@ -302,63 +398,66 @@
       return clamp(delivered / (this.streamDensity * .53));
     }
 
-    // Phase b: rain turns into mist that climbs from the ground. Near the top each column condenses.
-    risingMist(ctx, { cloud, cloudAge, time }, foreground = false) {
+    incomingClouds(ctx, { cloud, size, cloudAge, time }, foreground = false) {
       const { w, h, top, sky } = this;
       const center = (this.frameLeft + this.frameRight) / 2;
-      const limit = this.quality < 1 ? 9 : this.streams.length;
+      const horizon = h - top;
+      const limit = this.quality < 1 ? 12 : this.streams.length;
       for (const stream of this.streams.slice(0, limit)) {
         if (stream.near !== foreground) continue;
         const age = cloudAge - stream.delay;
         if (age < 0) continue;
         const t = fraction(age / stream.duration);
-        const fade = smooth(t / .22) * (1 - streamArrival(t));
-        if (fade <= .003) continue;
-        const rise = smooth(t);
-        const sway = Math.sin(time * .8 + stream.phase);
-        const x = mix(w * stream.lane, center + (stream.lane - .5) * w * .5, rise * .7) + sway * w * .028 * rise;
-        const y = mix(h + sky * .5 + (stream.lane - .5) * h * .3, top + sky * .42, rise);
-        const scale = foreground ? 1.3 : .9;
-        const span = w * stream.span * mix(1, 1.9, rise) * scale;
-        // Keep the reading area clear: mist thins over the paper and thickens inside the sky band.
-        const readability = mix(.55, 1, smooth((top + sky * 1.5 - y) / (sky * 1.3)))
-          * mix(.55, 1, smooth(Math.abs(x - center) / (w * .34)));
-        const opacity = cloud * stream.density * fade * (foreground ? .66 : .50) * readability;
-        const wisp = this.wisp ??= mistTexture();
-        const column = span * 1.5;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(sway * .07);
-        ctx.globalAlpha = opacity;
-        // Two overlapping breaths form one column that is taller than it is wide.
-        for (let k = 0; k < 2; k++) ctx.drawImage(wisp, -span / 2, k * column * .42 - column * .71, span, column);
-        ctx.restore();
-        const condense = smooth((t - .55) / .3) * (1 - smooth((t - .93) / .07));
-        this.puff(ctx, x, y - sky * .06, span * 1.15 * mix(.6, 1, condense), opacity * 1.3 * condense, {
-          morph: stream.lane, haze: .45, tilt: sway * .1, flip: stream.lane < .5
-        });
-      }
-    }
+        const envelope = smooth(t / .19) * (1 - streamArrival(t));
+        const depth = mix(.67, 1.13, smooth(t / .85));
+        const scale = depth * (foreground ? 1.13 : .90);
+        const span = w * stream.span * mix(.80, 1.08, size) * scale;
+        const height = Math.min(sky * stream.loft * 1.04 * scale, span * .59);
+        const edgeMargin = span * .54;
+        const laneX = w * (stream.hugEdge ? mix(.08, .92, stream.lane) : mix(.20, .80, stream.lane));
+        const laneY = top + horizon * mix(.17, .79, stream.lane);
+        const nearLeft = stream.lane < .5;
+        const sideX = nearLeft ? w * .13 : w * .87;
+        const targetX = center + (stream.lane - .5) * w * .21;
+        const targetY = top + sky * mix(.26, .66, stream.lane);
 
-    // Phase c: a hazy distant bank behind the whirl, so the sky band reads as one deep layer.
-    cloudBank(ctx, { sunny, time }, coverage) {
-      if (coverage < .004) return;
-      const { w, sky, top } = this;
-      const span = sky * 2.2;
-      const spacing = span * .38;
-      const count = Math.ceil(w / spacing) + 2;
-      const drift = time * 6;
-      const travel = count * spacing;
-      for (let i = 0; i < count; i++) {
-        const seed = i * .37 % 1;
-        const phase = i * 2.37;
-        const x = ((i * spacing + drift * .6 + travel * 10) % travel) - spacing * .5;
-        const wobble = wave(time, .19, phase);
-        const buildup = smooth(coverage * 1.3 - seed * .18);
-        this.puff(ctx, x, top + sky * (.02 + .05 * wobble), span * mix(.9, 1.14, seed), buildup * .44, {
-          morph: seed, haze: .72, flip: i % 2 === 0, tilt: .05 * Math.sin(phase),
-          colorMix: sunny * .4, stretch: .92
-        });
+        let startX, startY, handleX, handleY, approachX, approachY;
+        if (stream.edge === 'bottom') {
+          startX = laneX;
+          startY = h + height * .63;
+          handleX = stream.hugEdge ? sideX : laneX;
+          handleY = top + horizon * .67;
+          approachX = sideX;
+          approachY = top + sky * (stream.hugEdge ? .37 : .60);
+        } else {
+          const left = stream.edge === 'left';
+          startX = left ? -edgeMargin : w + edgeMargin;
+          startY = laneY;
+          handleX = left ? w * .25 : w * .75;
+          handleY = laneY - horizon * .29;
+          approachX = targetX + (left ? -.20 : .20) * w;
+          approachY = top + sky * .32;
+        }
+        const x = curve(startX, handleX, approachX, targetX, t);
+        const y = curve(startY, handleY, approachY, targetY, t) + sky * .07 * wave(time, .62, stream.phase);
+        const overhead = 1 - smooth((y - top - sky * .88) / (horizon * .38));
+        const nearCenter = 1 - smooth(Math.abs(x - center) / (w * .44));
+        const underCanopy = smooth((y + height * .23 - top - sky * .73) / (sky * .56));
+        const readability = 1 - .68 * nearCenter * underCanopy;
+        const opacity = stream.density * envelope * cloud * mix(.37, .91, overhead)
+          * (foreground ? .70 : .82) * readability;
+        const turn = wave(time, .48, stream.phase);
+        const morph = clamp(.10 + .84 * smooth((t - .16) / .82) + turn * .08);
+        const tilt = .16 * turn + (stream.edge === 'bottom' ? .06 : -.04) * morph;
+        const flip = stream.edge === 'left' || (stream.edge !== 'right' && nearLeft);
+        const spread = mix(.89, 1.22, morph);
+        this.puff(ctx, x, y, span * spread, height * mix(1.08, .83, morph), opacity, { morph, tilt, flip });
+        if (foreground && opacity > .04) {
+          // A thinner wisp peels off the trailing side of the nearer bank.
+          const offset = (flip ? -1 : 1) * span * .15;
+          this.puff(ctx, x + offset + turn * span * .055, y + height * .30, span * .76, height * .48,
+            opacity * .25, { morph: morph * .63 + .35, tilt: tilt + .06, flip });
+        }
       }
     }
 
@@ -376,17 +475,17 @@
         const x = i * spacing + spacing * ((near ? -.16 : .10) + drift * .28);
         const depth = smooth(1 - Math.abs(x - center) / (w * .48));
         const buildup = smooth(coverage * 1.36 - (1 - Math.abs(2 * at - 1)) * .24);
-        const y = top + sky * (near ? .24 + .08 * wobble + depth * frame.size * .11 : .08 + .07 * wobble);
+        const y = top + sky * (near ? .30 + .099 * wobble + depth * frame.size * .13 : .10 + .072 * wobble);
         const height = sky * ((near ? .89 : .84) + .20 * Math.sin(phase) + frame.size * depth * .19);
         const span = Math.max(spacing * 1.66, height * (near ? 1.78 : 1.98));
         const distance = Math.abs(x / w - pose.x);
         const gap = pose.opening * (1 - smooth(distance / (w < 760 ? .32 : .18)));
         const localCloud = pose.visible * (1 - smooth((distance - .14) / .29));
         const opacity = buildup * (near ? .57 : .70) * localCloud * (1 - gap * (near ? .66 : .23));
-        this.puff(ctx, x, y, span, opacity, {
+        this.puff(ctx, x, y, span, height, opacity, {
           morph: .055 + (near ? .12 : .19) * (.5 + .5 * wobble),
           tilt: .10 * drift + (near ? .055 : -.065) * Math.sin(phase),
-          colorMix: frame.sunny * (near ? .28 : .42),
+          colorMix: frame.sunny * (near ? .28 : .42), hue: (i * 3 + (near ? 2 : 0)) % cloudColors.length,
           flip: i % 2 === 0
         });
       }
@@ -404,43 +503,48 @@
       ctx.restore();
     }
 
-    // Phases c and d: the cloud overhead swirls as one body, grows, and later takes on rainbow light.
-    // Lobes orbit a flattened ellipse, so the whole layer is seen to turn like a disc tilted toward the viewer.
     vortex(ctx, { sunny, size, cloudAge, time, gathered }, density) {
-      if (density < .006 || !this.sprites.length) return;
+      if (density < .006) return;
+      this.spiral ??= spiralTextures();
       const { w, sky, top } = this;
       const centerX = (this.frameLeft + this.frameRight) / 2;
-      const centerY = top + sky * .08;
+      const centerY = top + sky * .48;
       const growth = .62 * smooth((cloudAge - 6) / 45) + size * .38;
-      const spread = mix(.6, 1, Math.sqrt(gathered));
-      const radiusX = Math.min(w * .52, sky * 3.6) * mix(.5, 1, growth) * spread;
-      const radiusY = radiusX * .16;
-      const turn = time * .5;
-      glow(ctx, centerX, centerY, radiusX * 1.1,
-        'rgba(224, 239, 255, ' + density * .18 + ')', radiusY * 3.2 / (radiusX * 1.1));
+      const spread = mix(.64, 1, Math.sqrt(gathered));
+      const radiusX = Math.min(w * mix(.24, .45, growth), 692) * spread;
+      const radiusY = sky * mix(.46, .64, growth) * spread;
+      glow(ctx, centerX, centerY, radiusX,
+        'rgba(224, 239, 255, ' + density * .10 + ')', radiusY / radiusX);
 
-      const lobes = [];
-      for (let i = 0; i < 12; i++) {
-        const angle = turn + i * TAU / 12;
-        lobes.push({ angle, depth: Math.sin(angle), core: false, index: i });
-      }
       for (let i = 0; i < 4; i++) {
-        const angle = turn * 1.25 + i * TAU / 4 + .6;
-        lobes.push({ angle, depth: Math.sin(angle), core: true, index: i + 12 });
-      }
-      lobes.sort((a, b) => a.depth - b.depth);
-      for (const lobe of lobes) {
-        const reach = lobe.core ? radiusX * .34 : radiusX;
-        const x = centerX + Math.cos(lobe.angle) * reach;
-        const y = centerY + lobe.depth * radiusY * (lobe.core ? .5 : 1) + sky * .015 * wave(time, .7, lobe.index);
-        const scale = (lobe.core ? 1.45 : .74) * (.78 + .26 * lobe.depth);
-        const opacity = density * (lobe.core ? .84 : .56 + .36 * lobe.depth);
-        this.puff(ctx, x, y, radiusX * scale, opacity, {
-          morph: fraction(lobe.index * .27 + turn * .02), haze: lobe.core ? 0 : .30 * (1 - lobe.depth) * .5,
-          tilt: .22 * Math.cos(lobe.angle) * (lobe.core ? .5 : 1), flip: lobe.index % 2 === 0,
-          colorMix: sunny * (lobe.core ? .95 : .7 + .3 * lobe.depth), stretch: lobe.core ? 1.02 : .82
+        const angle = time * .22 + i * TAU / 4;
+        const drift = .42 + .27 * Math.sin(angle + .9) ** 2;
+        const x = centerX + Math.cos(angle) * radiusX * drift;
+        const y = centerY + Math.sin(angle) * radiusY * drift;
+        this.puff(ctx, x, y, radiusX * .67, radiusY * .77, density * .32, {
+          morph: .67 + .22 * Math.sin(angle),
+          tilt: .13 * Math.cos(angle),
+          flip: i % 2 === 0,
+          colorMix: sunny * .56,
+          hue: (i * 2 + 1) % cloudColors.length
         });
       }
+
+      // Rotate in the cloud's own plane before projecting it into the shallow sky.
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.scale(1, radiusY / radiusX);
+      ctx.rotate(time * .22 + .31);
+      const diameter = radiusX * 2;
+      if (sunny < .995) {
+        ctx.globalAlpha = density * (1 - sunny * .94);
+        ctx.drawImage(this.spiral.white, -radiusX, -radiusX, diameter, diameter);
+      }
+      if (sunny > .005) {
+        ctx.globalAlpha = density * sunny;
+        ctx.drawImage(this.spiral.colored, -radiusX, -radiusX, diameter, diameter);
+      }
+      ctx.restore();
     }
 
     lightning(ctx, strike, time, cloud) {
@@ -488,8 +592,8 @@
         const distance = Math.abs(x / w - pose.x);
         const cover = 1 - smooth((distance - .24) / .31);
         return {
-          x, y: sky * (.58 + .12 * wave(time, .48, phase)),
-          span: Math.max(spacing * 2.3, sky * 1.95),
+          x, y: sky * (.68 + .14 * wave(time, .48, phase)),
+          span: Math.max(spacing * 2.52, sky * 2.22),
           height: sky * (.53 + .13 * wave(time, .53, phase - .8)),
           opacity: pose.visible * cover * .66,
           morph: .10 + .20 * (.5 + .5 * wave(time, .43, phase)),
@@ -500,8 +604,10 @@
 
     foregroundCreatureClouds(ctx, clouds, sunny) {
       for (const [index, cloud] of clouds.entries()) {
-        const { x, y, span, opacity, morph, flip } = cloud;
-        this.puff(ctx, x, this.top + y, span, opacity, { morph, flip, colorMix: sunny * .22 });
+        const { x, y, span, height, opacity, morph, flip } = cloud;
+        this.puff(ctx, x, this.top + y, span, height, opacity, {
+          morph, flip, colorMix: sunny * .22, hue: (index + 3) % cloudColors.length
+        });
       }
     }
 
@@ -547,7 +653,7 @@
       cloudBase.lineTo(0, first.y + first.height * .09);
       for (const [index, cloud] of clouds.entries()) {
         const { x, y, span, height, morph, flip } = cloud;
-        this.puff(layer, x, y, span, 1, { morph, flip });
+        this.puff(layer, x, y, span, height, 1, { morph, flip });
         const next = clouds[index + 1];
         if (next) cloudBase.quadraticCurveTo(x, y + height * .09,
           (x + next.x) / 2, (y + next.y) / 2 + (height + next.height) * .06);
@@ -571,27 +677,21 @@
       ctx.beginPath();
       ctx.rect(0, top, w, h - top);
       ctx.clip();
-      // A stroke lights the nearby clouds from its own side of the sky.
-      this.flash = frame.strike ? {
-        amount: Math.exp(-(frame.time - frame.strike.start) * 4.2), x: w * mix(.18, .82, frame.strike.side)
-      } : 0;
       if (frame.cloud >= .006) {
         this.cloudTextures();
-        this.risingMist(ctx, frame);
+        this.incomingClouds(ctx, frame);
         const coverage = frame.cloud * frame.gathered;
-        this.cloudBank(ctx, frame, coverage);
         this.vortex(ctx, frame, coverage);
         const flight = frame.flight;
         const pose = flight && creaturePose(flight.kind, flight.progress, flight.opacity);
-        const visible = pose?.visible ?? 0;
-        if (visible > .003) {
+        if (pose?.visible > .003) {
           this.creatureCloudBank(ctx, frame, coverage, false, pose);
           const clouds = this.creatureClouds(pose, frame.time);
           this.creature(ctx, flight, pose, frame.time, clouds);
           this.creatureCloudBank(ctx, frame, coverage, true, pose);
           this.foregroundCreatureClouds(ctx, clouds, frame.sunny);
         }
-        this.risingMist(ctx, frame, true);
+        this.incomingClouds(ctx, frame, true);
         this.drawBamboo(ctx, Math.max(coverage, frame.cloud * .65) * (w < 760 ? .83 : 1));
       }
       this.lightning(ctx, frame.strike, frame.time, frame.cloud);

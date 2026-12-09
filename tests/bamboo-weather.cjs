@@ -2,8 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { countWords } = require('../themes/coastal-road/stats.js');
-const { parseSettings, validThresholds, stageFor, editEffect, WeatherPace, creaturePose, CREATURES, CREATURE_AREA_SCALE,
-  LIGHTNING_STAGES, PHASES, phaseFor } =
+const { parseSettings, validThresholds, stageFor, editEffect, WeatherPace, creaturePose, CREATURES, CREATURE_AREA_SCALE } =
   require('../themes/bamboo-rain/weather-model.js');
 
 const settings = parseSettings({});
@@ -61,11 +60,6 @@ assert.equal(creaturePose('dragon', 0, 1).opening, 0);
 assert.ok(creaturePose('dragon', .6, 1).opening > .98);
 assert.ok(creaturePose('dragon', .9, 1).opening < .16);
 
-assert.deepEqual([...LIGHTNING_STAGES], [2, 3]);
-// Stage 1 plays phases b then c; each later stage adds exactly one phase.
-assert.deepEqual([...PHASES], ['rain', 'mist', 'rainbow', 'creatures']);
-assert.deepEqual([0, 1, 2, 3, 9].map(phaseFor), ['rain', 'mist', 'rainbow', 'creatures', 'creatures']);
-
 const dir = path.resolve(__dirname, '../themes/bamboo-rain');
 const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 for (const [, ref] of html.matchAll(/(?:src|href)="([^"?#]+)/g)) {
@@ -75,16 +69,4 @@ for (const asset of ['forest-clear.webp', 'bamboo-canopy.webp', 'giant-dragon.we
   assert.ok(fs.statSync(path.join(dir, 'assets', asset)).isFile());
 }
 assert.doesNotMatch(html, /type="module"/);
-// Script order matters: the scene needs the model and the sprite generator, the loop needs all three.
-const order = ['weather-model.js', 'cloud-volume.js', 'scene.js', 'sidebar-mist.js', 'weather.js']
-  .map(name => html.indexOf('src="' + name));
-assert.ok(order.every(index => index >= 0) && order.every((index, i) => i === 0 || index > order[i - 1]),
-  'theme scripts missing or out of order');
-assert.match(html, /<canvas class="sidebar-mist" aria-hidden="true"><\/canvas>/);
-const css = fs.readFileSync(path.join(dir, 'theme.css'), 'utf8');
-const sidebarRule = css.match(/\.app \.sidebar \{[^}]*\}/)[0];
-const tint = sidebarRule.match(/linear-gradient\(180deg, rgba\(\d+, \d+, \d+, (\.\d+)\)/);
-assert.ok(tint && Number(tint[1]) <= .5, 'sidebar tint must stay below half opacity');
-assert.match(sidebarRule, /backdrop-filter: blur\(/);
-assert.match(css, /\.sidebar-mist \{[^}]*pointer-events: none/);
-console.log('PASS bamboo: thresholds, counted edits, reverse weather, idle fade, phases, resources, translucent sidebar');
+console.log('PASS bamboo: thresholds, counted edits, reverse weather, idle fade and local resources');
