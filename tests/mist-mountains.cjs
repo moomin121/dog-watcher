@@ -66,6 +66,19 @@ const cloud = read('volume-cloud.js');
 assert.match(cloud, /vec3 base = mix\(vec3\(0\.60, 0\.69, 0\.80\), vec3\(0\.99, 0\.99, 0\.98\), light\)/);
 assert.doesNotMatch(cloud, /vec3\(0\.32, 0\.40, 0\.48\)/, 'cloud shadows must not fall back to the dark slate of the forest theme');
 
+// The golden dragon is the user's animated GIF, packed by tools/build-dragon-sheet.py.
+const dragon = read('scene.js');
+assert.match(dragon, /dragon: \{\s*file: 'dragon-sheet\.webp', sheet: \{ frames: 22, columns: 6, rows: 4, ms: 150 \}/);
+assert.match(dragon, /Math\.floor\(\(time - flight\.start\) \* 1000 \/ sheet\.ms\) % sheet\.frames/);
+assert.match(dragon, /layer\.drawImage\(image, \.\.\.\(source \?\? \[\]\), -span \* focus\[0\]/);
+assert.doesNotMatch(dragon, /giant-dragon\.webp/);
+const sheetSize = fs.statSync(path.join(dir, 'assets/dragon-sheet.webp')).size;
+assert.ok(sheetSize > 5e5 && sheetSize < 3e6, 'dragon sheet size out of range');
+const build = read('tools/build-dragon-sheet.py');
+assert.match(build, /FORWARD = list\(range\(0, 45, 4\)\)/);       // snout never reaches the source edge
+assert.match(build, /CROP_LEFT = 140/);                              // removes the burned-in AI badge
+assert.match(build, /Image\.FLIP_LEFT_RIGHT/);                      // faces left, mirrored in flight
+
 // Drafts, progress and settings are stored apart from the bamboo theme.
 const sources = scripts.map(read).join('\n');
 assert.doesNotMatch(sources, /writing-skin:bamboo-rain/);
@@ -81,4 +94,4 @@ assert.match(read('weather.js'), /window\.MistWeatherProbe = \(\) =>/);
 const nav = require('../shared/site-nav.js');
 const items = nav.folders.flatMap(folder => folder.items);
 assert.deepEqual(items.filter(item => item.id === 'mist-mountains').map(item => item.title), ['雾隐青山']);
-console.log('PASS mist-mountains: own wallpaper, light palette, white clouds and mist, separate storage, navigation');
+console.log('PASS mist-mountains: own wallpaper, light palette, white clouds and mist, animated golden dragon, separate storage, navigation');

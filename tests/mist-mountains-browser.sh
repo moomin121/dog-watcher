@@ -96,6 +96,7 @@ else
   echo "  FAIL no creature flight"; fails=$((fails + 1))
 fi
 check "chapter kicker kept its new name" "MISTY MOUNTAINS" "$(js "document.querySelector('.chapter-kicker').lastElementChild.textContent")"
+check "animated dragon sheet loaded" "4800x2104" "$(js "new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth + 'x' + i.naturalHeight); i.onerror = () => r('error'); i.src = 'assets/dragon-sheet.webp'; })")"
 
 # Settings dialog uses the light palette too.
 js "document.getElementById('themeButton').click(); 'ok'" >/dev/null

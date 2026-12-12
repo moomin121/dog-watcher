@@ -240,7 +240,12 @@
   ];
 
   const creatureArt = {
-    dragon: {file: 'giant-dragon.webp', referenceAspect: 342 / 1024, focus: [.16, .42], glide: .042},
+    // The golden dragon is a sprite sheet built by tools/build-dragon-sheet.py: 22 frames of a
+    // 150 ms loop laid out row by row. It faces left like the other art and is mirrored in flight.
+    dragon: {
+      file: 'dragon-sheet.webp', sheet: { frames: 22, columns: 6, rows: 4, ms: 150 },
+      referenceAspect: 526 / 800, focus: [.34, .30], glide: .018, scale: .44, lift: .14
+    },
     phoenix: {file: 'giant-phoenix.webp', referenceAspect: .5, focus: [.23, .32], glide: .060},
     koi: {file: 'giant-koi.webp', referenceAspect: .5, focus: [.15, .51], glide: .033}
   };
@@ -495,9 +500,9 @@
         const height = sky * ((near ? .89 : .84) + .20 * Math.sin(phase) + frame.size * depth * .19);
         const span = Math.max(spacing * 1.66, height * (near ? 1.78 : 1.98));
         const distance = Math.abs(x / w - pose.x);
-        const gap = pose.opening * (1 - smooth(distance / (w < 760 ? .32 : .18)));
+        const gap = pose.opening * (1 - smooth(distance / (w < 760 ? .32 : .25)));
         const localCloud = pose.visible * (1 - smooth((distance - .14) / .29));
-        const opacity = buildup * (near ? .57 : .70) * localCloud * (1 - gap * (near ? .66 : .23));
+        const opacity = buildup * (near ? .57 : .70) * localCloud * (1 - gap * (near ? .82 : .30));
         this.puff(ctx, x, y, span, height, opacity, {
           morph: .055 + (near ? .12 : .19) * (.5 + .5 * wobble),
           tilt: .10 * drift + (near ? .055 : -.065) * Math.sin(phase),
@@ -618,11 +623,14 @@
         const x = spacing * i + spacing * .14 * wave(time, .41, phase);
         const distance = Math.abs(x / w - pose.x);
         const cover = 1 - smooth((distance - .24) / .31);
+        // The front row thins and sinks where the creature passes, so its head is not painted over.
+        const open = 1 - smooth((distance - .07) / .22);
         return {
-          x, y: sky * (.68 + .14 * wave(time, .48, phase)),
+          x, y: sky * (.68 + .14 * wave(time, .48, phase) + open * pose.opening * .30),
           span: Math.max(spacing * 2.52, sky * 2.22),
           height: sky * (.53 + .13 * wave(time, .53, phase - .8)),
           opacity: pose.visible * cover * .66,
+          open,
           morph: .10 + .20 * (.5 + .5 * wave(time, .43, phase)),
           flip: i % 2 === 0
         };
@@ -631,8 +639,8 @@
 
     foregroundCreatureClouds(ctx, clouds, sunny) {
       for (const [index, cloud] of clouds.entries()) {
-        const { x, y, span, height, opacity, morph, flip } = cloud;
-        this.puff(ctx, x, this.top + y, span, height, opacity, {
+        const { x, y, span, height, opacity, morph, flip, open } = cloud;
+        this.puff(ctx, x, this.top + y, span, height, opacity * (1 - .8 * open), {
           morph, flip, colorMix: sunny * .22, hue: (index + 3) % cloudColors.length
         });
       }
@@ -643,14 +651,22 @@
       const image = this.assets[flight.kind];
       if (!image) return;
       const { w, top, sky, frameLeft, frameRight } = this;
-      const { referenceAspect, focus, glide } = creatureArt[flight.kind];
+      const { referenceAspect, focus, glide, scale = 1, lift = 0, sheet } = creatureArt[flight.kind];
       const baseWidth = Math.min(360, (frameRight - frameLeft) * .64, sky * .78 / referenceAspect);
-      const aspect = image.naturalHeight / image.naturalWidth;
+      const aspect = sheet ? sheet.rows / sheet.columns * image.naturalWidth / image.naturalHeight
+        : image.naturalHeight / image.naturalWidth;
       // Match fifty times the previous projected area even when a new sprite has a different aspect ratio.
-      const span = baseWidth * Math.sqrt(CREATURE_AREA_SCALE * referenceAspect / aspect);
+      const span = baseWidth * Math.sqrt(CREATURE_AREA_SCALE * referenceAspect / aspect) * scale;
       const height = span * aspect;
+      let source;
+      if (sheet) {
+        const frame = Math.floor((time - flight.start) * 1000 / sheet.ms) % sheet.frames;
+        const width = image.naturalWidth / sheet.columns, rows = image.naturalHeight / sheet.rows;
+        // Step one pixel inside the tile so filtering never samples the neighbouring frame.
+        source = [frame % sheet.columns * width + 1, Math.floor(frame / sheet.columns) * rows + 1, width - 2, rows - 2];
+      }
       const x = w * pose.x;
-      const y = sky * (.43 + .066 * wave(time, .53, 1.5) + .09 * (flight.progress - .5));
+      const y = sky * (lift + .43 + .066 * wave(time, .53, 1.5) + .09 * (flight.progress - .5));
       const rows = Math.ceil(sky * 1.50);
       if (this.peekLayer?.width !== w || this.peekLayer.height !== rows) this.peekLayer = surface(w, rows);
       const layer = this.peekLayer.getContext('2d');
@@ -661,7 +677,7 @@
       layer.scale(-pose.direction, 1);
       layer.rotate(glide * wave(time, .79, .3));
       layer.globalAlpha = pose.visible * .79;
-      layer.drawImage(image, -span * focus[0], -height * focus[1], span, height);
+      layer.drawImage(image, ...(source ?? []), -span * focus[0], -height * focus[1], span, height);
       layer.restore();
 
       const distanceFade = layer.createLinearGradient(x - w * .60, 0, x + w * .60, 0);
@@ -710,6 +726,7 @@
         const coverage = frame.cloud * frame.gathered;
         const flight = frame.flight;
         const pose = flight && creaturePose(flight.kind, flight.progress, flight.opacity);
+        const visible = pose?.visible ?? 0;
         let volumeReady = false;
         const thickness = this.sky * (1.05 + .29 * frame.size);
         if (coverage > .006) {
@@ -731,7 +748,8 @@
           this.creatureCloudBank(ctx, frame, coverage, true, pose);
           this.foregroundCreatureClouds(ctx, clouds, frame.sunny);
         }
-        if (volumeReady) this.volume.draw(ctx, w, top, thickness, true, .46);
+        // The near veil lifts while a creature passes so its body stays in view.
+        if (volumeReady) this.volume.draw(ctx, w, top, thickness, true, .46 - .24 * visible);
         this.incomingClouds(ctx, frame, true);
       }
       this.lightning(ctx, frame.strike, frame.time, frame.cloud);
