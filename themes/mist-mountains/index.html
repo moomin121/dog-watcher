@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#cfdeed">
+  <title>雾隐青山 · 动态码字主题</title>
+  <link rel="stylesheet" href="../coastal-road/styles.css?v=11">
+  <link rel="stylesheet" href="theme.css?v=1">
+  <script src="../coastal-road/stats.js?v=3" defer></script>
+  <script src="weather-model.js?v=8" defer></script>
+  <script src="volume-cloud.js?v=4" defer></script>
+  <script src="scene.js?v=16" defer></script>
+  <script src="assets/rain-recording.js?v=1" defer></script>
+  <script src="assets/thunder-recording.js?v=1" defer></script>
+  <script src="audio.js?v=9" defer></script>
+  <script src="weather.js?v=13" defer></script>
+  <script src="../../shared/writer-indent.js" defer></script>
+  <script src="app.js?v=1" defer></script>
+  <link rel="stylesheet" href="../../shared/site-nav.css?v=14">
+  <link rel="stylesheet" href="../../shared/chapter-sidebar.css?v=2">
+  <script src="../../shared/chapter-sidebar.js?v=2" defer></script>
+  <script src="../../shared/site-nav.js?v=18" defer></script>
+  <link rel="stylesheet" href="../../shared/page-loading.css?v=16">
+  <script src="../../shared/page-loading.js?v=16" defer></script>
+</head>
+<body data-page-id="mist-mountains">
+  <div id="pageLoading" role="status" aria-label="页面加载中"><span class="loading-spinner"></span>正在准备编辑器…</div>
+  <div class="wallpaper" aria-hidden="true"></div>
+  <canvas id="weatherCanvas" class="weather-canvas" aria-hidden="true" hidden></canvas>
+  <div class="app" aria-label="作家助手写作界面 · 雾隐青山">
+    <header class="titlebar">
+      <div class="tabs">
+        <span class="tab tab-work"><img class="ic" src="../coastal-road/assets/icons/tabs-icon-workbench.svg" alt="">工作台</span>
+        <span class="tab tab-book active"><img class="ic" src="../coastal-road/assets/icons/tabs-icon-book.svg" alt="">诡秘之主<img class="ic tab-close" src="../coastal-road/assets/icons/icon-close-m.svg" alt=""></span>
+        <span class="tab tab-web"><img class="ic" src="../coastal-road/assets/icons/tabs-icon-web.svg" alt="">诡秘之主小说<img class="ic tab-close" src="../coastal-road/assets/icons/icon-close-m.svg" alt=""></span>
+        <span class="tab tab-more"><img class="ic" src="../coastal-road/assets/icons/icon-chevron-down.svg" alt=""></span>
+      </div>
+      <div class="titlebar-right">
+        <span class="sync-state"><time id="clock"></time><span id="saveState">本地预览</span></span>
+        <span class="divider-v" aria-hidden="true"></span>
+        <button class="circle-btn" type="button" title="同步" aria-label="同步"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.75M13.2 1.8v3h-3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></button>
+        <button class="circle-btn" type="button" title="设置" aria-label="设置"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.8v2m0 8.4v2M1.8 8h2m8.4 0h2M3.6 3.6 5 5m6 6 1.4 1.4M12.4 3.6 11 5m-6 6-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></button>
+        <span class="win-btns" aria-hidden="true">
+          <svg viewBox="0 0 10 10"><path d="M1 5h8" stroke="currentColor" stroke-width="1"/></svg>
+          <svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/></svg>
+          <svg viewBox="0 0 10 10"><path d="m1.5 1.5 7 7m0-7-7 7" stroke="currentColor" stroke-width="1"/></svg>
+        </span>
+      </div>
+    </header>
+    <nav class="toolbar" aria-label="写作工具栏">
+      <div class="tool-group">
+        <button id="fontButton" type="button" title="调整正文字号"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-font.svg" alt=""><span>字体</span></button>
+        <button id="themeButton" type="button"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-skin.svg" alt=""><span>背景</span></button>
+        <span class="v-divider" aria-hidden="true"></span>
+        <button id="undoButton" type="button" class="icon-btn" title="撤销" aria-label="撤销"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-undo.svg" alt=""></button>
+        <button id="redoButton" type="button" class="icon-btn" title="重做" aria-label="重做"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-redo.svg" alt=""></button>
+        <button id="formatButton" type="button"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-format.svg" alt=""><span>一键排版</span></button>
+        <button id="insertButton" type="button"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-insert.svg" alt=""><span>插入</span></button>
+      </div>
+      <div class="tool-group">
+        <button id="fullscreenButton" type="button" class="secondary-tool"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-fullscreen.svg" alt=""><span>全屏</span></button>
+        <button id="focusButton" type="button" aria-pressed="false"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-closedoor.svg" alt=""><span>闭关</span></button>
+        <span class="v-divider" aria-hidden="true"></span>
+        <button id="findButton" type="button"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-find.svg" alt=""><span>查找替换</span></button>
+        <button id="nameButton" type="button"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-name.svg" alt=""><span>取名</span></button>
+        <button id="painterButton" type="button" class="secondary-tool"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-aiimg.svg" alt=""><span>画师</span></button>
+        <button id="historyButton" type="button" class="secondary-tool"><img class="ic" src="../coastal-road/assets/icons/toolbar-icon-history.svg" alt=""><span>历史</span></button>
+        <button id="exportButton" type="button" class="publish"><span>发布</span></button>
+      </div>
+    </nav>
+    <div class="main">
+      <button class="drag-handle" id="sidebarHandle" type="button" aria-label="收起或调整目录宽度" aria-expanded="true" title="拖动调整宽度，点击收起/展开">
+        <svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.5 1 2 6l4.5 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <aside class="sidebar" aria-label="站点目录">
+        <div class="chapter-sidebar"></div>
+      </aside>
+      <section class="center">
+        <main class="editor" id="editorScroll" aria-label="正文编辑区">
+          <div class="paper">
+            <div class="chapter-kicker"><span>第六章</span><span class="kicker-line"></span><span>MISTY MOUNTAINS</span></div>
+            <input class="title-input" id="titleInput" aria-label="章节标题" value="雾隐青山" spellcheck="false">
+            <div class="chapter-divider" aria-hidden="true"></div>
+            <textarea class="body-input" id="bodyInput" aria-label="章节正文" spellcheck="false" placeholder="落笔，山谷就会起雾下雨。"></textarea>
+            <div class="end-mark" aria-hidden="true">·　·　·</div>
+          </div>
+        </main>
+        <footer class="statusbar" aria-label="编辑区状态栏">
+          <button class="status-new" type="button"><img class="ic" src="../coastal-road/assets/icons/icon-plus.svg" alt="">新建章节</button>
+          <span class="status-plan"><img class="ic" src="../coastal-road/assets/icons/status-icon-progress.svg" alt="">计划: 剩<b>700</b></span>
+          <span class="status-right"><span class="pair">纠错：<b>5</b></span><span class="divider-v" aria-hidden="true"></span><span class="pair">本章：<b id="footerCount">0</b><img class="ic" src="../coastal-road/assets/icons/status-icon-triangle-up.svg" alt=""></span></span>
+        </footer>
+      </section>
+      <aside class="rail" aria-label="辅助工具">
+        <div class="rail-item"><img class="ic" src="../coastal-road/assets/icons/rail-icon-proofread.svg" alt=""><span>校对</span></div>
+        <div class="rail-item"><img class="ic" src="../coastal-road/assets/icons/rail-icon-spell.svg" alt=""><span>拼字</span></div>
+        <span class="rail-divider" aria-hidden="true"></span>
+        <div class="rail-item"><img class="ic" src="../coastal-road/assets/icons/rail-icon-outline.svg" alt=""><span>大纲</span></div>
+        <div class="rail-item"><img class="ic" src="../coastal-road/assets/icons/rail-icon-character.svg" alt=""><span>角色</span></div>
+        <div class="rail-item"><img class="ic" src="../coastal-road/assets/icons/rail-icon-storysetting.svg" alt=""><span>设定</span></div>
+        <div class="rail-item"><img class="ic" src="../coastal-road/assets/icons/rail-icon-note.svg" alt=""><span>灵感</span></div>
+        <div class="rail-item"><img class="ic" src="../coastal-road/assets/icons/rail-icon-book.svg" alt=""><span>双栏</span></div>
+        <span class="rail-divider" aria-hidden="true"></span>
+        <div class="rail-item"><img class="ic" src="../coastal-road/assets/icons/rail-icon-miaobi.svg" alt=""><span>妙笔</span></div>
+      </aside>
+    </div>
+    <aside class="stats" id="statsPanel" aria-label="字数统计">
+      <div class="stats-head"><span>字数统计</span><button id="statsClose" type="button" aria-label="关闭字数统计">×</button></div>
+      <div class="stat-rows">
+        <div><span>本章字数</span><b id="statChapter">0</b></div>
+        <div><span>码字速率(字/分)</span><b id="statSpeed">0</b></div>
+        <div><span>码字时间</span><b id="statActive">00:00:00</b></div>
+        <div><span>空闲时间</span><b id="statIdle">00:00:00</b></div>
+      </div>
+    </aside>
+  </div>
+  <dialog id="themeDialog" class="theme-dialog" aria-labelledby="themeTitle">
+    <div class="dialog-head"><h2 id="themeTitle">雾隐青山</h2><button type="button" id="closeTheme" class="close-button" aria-label="关闭背景设置">×</button></div>
+    <fieldset class="atmosphere">
+      <legend>天象进度</legend>
+      <p id="runProgress" class="run-progress"></p>
+      <form id="thresholdForm">
+        <div class="threshold-grid">
+          <label>水雾升起<input id="milestone1" type="number" min="1" max="1000000" step="1" value="500" required></label>
+          <label>白云漩涡<input id="milestone2" type="number" min="1" max="1000000" step="1" value="750" required></label>
+          <label>七彩祥云<input id="milestone3" type="number" min="1" max="1000000" step="1" value="1000" required></label>
+          <label>雷鸣神兽<input id="milestone4" type="number" min="1" max="1000000" step="1" value="1500" required></label>
+        </div>
+        <div class="weather-actions"><button class="btn-ghost" type="submit">保存门槛</button><button id="restartRun" class="btn-ghost" type="button">重开本轮</button></div>
+        <p class="atmosphere-hint" id="thresholdMessage" role="status">门槛按从小到大排列。删除会扣回本轮字数，跌过门槛时天象会回退。</p>
+      </form>
+    </fieldset>
+    <fieldset class="atmosphere">
+      <legend>氛围与预览</legend>
+      <label class="switch-row">动画<input id="weatherMotion" type="checkbox" checked></label>
+      <label class="switch-row">声音<input id="weatherSound" type="checkbox" checked></label>
+      <label class="switch-row">神兽音效<input id="creatureSound" type="checkbox" checked></label>
+      <label class="range-row" for="weatherVolume"><span>音量</span><output id="weatherVolumeValue" for="weatherVolume">25%</output><input id="weatherVolume" type="range" min="0" max="100" value="25"></label>
+      <label class="select-row">阶段<select id="previewStage"><option value="0">雾山雨声</option><option value="1">水雾升起</option><option value="2">白云漩涡</option><option value="3">七彩祥云</option><option value="4">雷鸣神兽</option></select></label>
+      <div class="weather-actions"><button id="startPreview" class="btn-primary" type="button">预览阶段</button><button id="testThunder" class="btn-ghost" type="button">试听雷声</button></div>
+      <p id="soundFeedback" class="atmosphere-hint" role="status"></p>
+      <p class="atmosphere-hint">预览不计入进度。预览时也可以输入或删除，体验雨势变化。</p>
+    </fieldset>
+    <label class="select-row">正文字号<select id="fontSelect"><option value="15">15 px</option><option value="16">16 px</option><option value="18" selected>18 px</option><option value="20">20 px</option><option value="22">22 px</option></select></label>
+  </dialog>
+  <button id="stopPreview" class="stop-preview" type="button" hidden>结束预览</button>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <span id="fontStatus" hidden></span>
+</body>
+</html>

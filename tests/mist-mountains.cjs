@@ -1,0 +1,79 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// 雾隐青山 is a copy of 竹雨生祥 re-painted for a pale blue mountain painting.
+// These checks pin what makes it its own theme: its own wallpaper, a light palette,
+// separate local storage, and no leftovers from the forest it was copied from.
+const dir = path.resolve(__dirname, '../themes/mist-mountains');
+const read = name => fs.readFileSync(path.join(dir, name), 'utf8');
+const html = read('index.html');
+const css = read('theme.css');
+const scripts = ['app.js', 'audio.js', 'scene.js', 'volume-cloud.js', 'weather-model.js', 'weather.js'];
+for (const name of scripts) assert.ok(!/type="module"/.test(html) && read(name).length > 0, `missing script: ${name}`);
+
+// Every local file the page links to must exist next to it (file:// has no server fallback).
+for (const [, ref] of html.matchAll(/(?:src|href)="([^"?#]+)/g)) {
+  if (/^https?:/.test(ref) || /shared\//.test(ref)) continue;
+  assert.ok(fs.statSync(path.join(dir, ref)).isFile(), 'Missing local theme resource: ' + ref);
+}
+for (const name of ['app.js', 'scene.js', 'weather.js', 'weather-model.js', 'volume-cloud.js', 'audio.js']) {
+  for (const [, ref] of read(name).matchAll(/['"]assets\/([^'"]+)['"]/g)) {
+    assert.ok(fs.statSync(path.join(dir, 'assets', ref)).isFile(), `missing asset ${ref} referenced by ${name}`);
+  }
+}
+
+assert.match(html, /<body data-page-id="mist-mountains">/);
+assert.match(html, /<title>雾隐青山 · 动态码字主题<\/title>/);
+assert.match(html, /value="雾隐青山" spellcheck="false"/);
+assert.match(html, /<h2 id="themeTitle">雾隐青山<\/h2>/);
+assert.match(html, /<option value="0">雾山雨声<\/option>/);
+assert.doesNotMatch(html, /file:\/\/|\/Users\//, 'theme must not embed absolute paths');
+
+// Wallpaper: the pasted painting, stored locally in a web-friendly size.
+assert.match(css, /url\("assets\/mist-mountains\.webp"\)/);
+const wallpaper = fs.statSync(path.join(dir, 'assets/mist-mountains.webp'));
+assert.ok(wallpaper.size > 40000 && wallpaper.size < 400000, 'wallpaper size out of range');
+
+// Light palette: ink text on pale mist. Dark forest values must not survive the copy.
+assert.match(css, /color-scheme: light/);
+const variable = name => css.match(new RegExp(`--${name}: ([^;]+);`))[1];
+assert.equal(variable('text'), '#1c334d');
+assert.equal(variable('primary'), '#2f6fb5');
+assert.match(css, /\.app \.ic \{ opacity: \.72; \}/);
+assert.doesNotMatch(css, /invert\(1\)/);
+const sidebar = css.match(/\.app \.sidebar \{[^}]*background: rgba\((\d+), (\d+), (\d+), (\.\d+)\)/);
+assert.ok(sidebar, 'sidebar background missing');
+assert.ok(Number(sidebar[4]) < .6, 'sidebar must stay see-through');
+assert.ok(Number(sidebar[1]) > 200, 'sidebar tint must be pale');
+const textShadow = css.match(/\.chapter-kicker[^{]*\{[^}]*text-shadow: ([^;]+);/)[1];
+assert.doesNotMatch(textShadow, /#0|rgba\(0|rgba\(9|rgba\(16/, 'text shadow must be a light halo, not the dark forest shadow');
+assert.doesNotMatch(css, /forest-clear|bamboo-canopy/);
+for (const name of ['forest-clear.webp', 'bamboo-canopy.webp', 'forest.png']) {
+  assert.ok(!fs.existsSync(path.join(dir, 'assets', name)), `forest asset must not be copied: ${name}`);
+}
+
+// The weather is repainted for a pale sky: darker rain, bluer lightning, inked mist.
+const scene = read('scene.js');
+assert.match(scene, /ctx\.strokeStyle = 'rgba\(64, 108, 164, ' \+ opacity \+ '\)'/);
+assert.doesNotMatch(scene, /'rgba\(199, 229, 234, '/);
+assert.match(scene, /inkMist\(frameIndex\)/);
+assert.match(scene, /tintCloud\(this\.whiteMists\[index\], '#4f74ab', \.52\)/);
+assert.doesNotMatch(scene, /drawBamboo|foregroundBamboo/);
+
+// Drafts, progress and settings are stored apart from the bamboo theme.
+const sources = scripts.map(read).join('\n');
+assert.doesNotMatch(sources, /writing-skin:bamboo-rain/);
+for (const key of ['mist-mountains-pages:v1', 'mist-mountains:settings:v1', 'mist-mountains:run:v1', 'mist-mountains:sidebar']) {
+  assert.ok(sources.includes('writing-skin:' + key), 'missing storage key: ' + key);
+}
+const model = require('../themes/mist-mountains/weather-model.js');
+assert.deepEqual([...model.NAMES], ['雾山雨声', '水雾升起', '白云漩涡', '七彩祥云', '雷鸣神兽']);
+assert.deepEqual([...model.CREATURES], ['dragon', 'phoenix', 'koi']);
+assert.match(read('weather.js'), /window\.MistWeatherProbe = \(\) =>/);
+
+// Navigation lists the theme once, under the writing themes.
+const nav = require('../shared/site-nav.js');
+const items = nav.folders.flatMap(folder => folder.items);
+assert.deepEqual(items.filter(item => item.id === 'mist-mountains').map(item => item.title), ['雾隐青山']);
+console.log('PASS mist-mountains: own wallpaper, light palette, repainted weather, separate storage, navigation');

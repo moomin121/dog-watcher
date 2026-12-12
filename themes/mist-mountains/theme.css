@@ -1,0 +1,141 @@
+:root {
+  color-scheme: light;
+  --solid-1: #e2edf9;
+  --solid-2: #d3e3f3;
+  --translucent: rgba(231, 241, 252, .56);
+  --translucent-light: rgba(231, 241, 252, .74);
+  --primary: #2f6fb5;
+  --primary-hover: #4383ca;
+  --on-primary: #ffffff;
+  --text: #1c334d;
+  --muted: #4b6686;
+  --faint: #7289a4;
+  --border: rgba(28, 51, 77, .16);
+  --border-soft: rgba(28, 51, 77, .10);
+  --field-bg: rgba(255, 255, 255, .52);
+  --hover-bg: rgba(255, 255, 255, .62);
+  --selected-bg: rgba(47, 111, 181, .15);
+  --selection: #bcd8f5;
+  --wallpaper-fallback: #cfdeed;
+  --wallpaper-position: center center;
+  --wallpaper-zoom: 1;
+  --caret-anchor: .67;
+  --editor-bottom-reserve: max(80px, calc((1 - var(--caret-anchor)) * (100dvh - 112px)));
+  --body-size: 18px;
+  --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-editor: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+}
+/* The painting is pale in the middle, so a faint veil (not a dark scrim) keeps ink text legible. */
+.wallpaper {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .10) 62%, rgba(255, 255, 255, .22)),
+    radial-gradient(ellipse 62% 62% at 50% 46%, rgba(255, 255, 255, .20), rgba(255, 255, 255, 0)),
+    url("assets/mist-mountains.webp");
+}
+.weather-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.app .center::before {
+  content: "";
+  flex: 0 0 clamp(92px, 16vh, 174px);
+  pointer-events: none;
+}
+.app .editor { padding-top: clamp(22px, 4vh, 48px); }
+
+/* Ink text on pale mist: a soft white halo replaces the dark shadow of the forest theme. */
+.chapter-kicker, .title-input, .body-input, .end-mark {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, .55), 0 0 9px rgba(255, 255, 255, .45);
+}
+.body-input::placeholder { color: #5f7a99; }
+/* Monochrome icons stay dark on the light chrome; brand icons keep their own colors. */
+.app .ic { opacity: .72; }
+.tool-group .publish { background: var(--selected-bg); }
+.tool-group .publish:hover { background: #a9c9ea; }
+.stats { width: 166px; bottom: 132px; }
+.stat-rows { padding-inline: 12px; }
+.stat-rows > div { color: var(--muted); }
+.stat-rows b { color: var(--text); }
+/* Frosted chrome: the title bar and toolbar sit on the peaks and borrow their blue. */
+.titlebar, .toolbar {
+  background: rgba(226, 238, 250, .78);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+}
+.titlebar { background-color: rgba(214, 230, 246, .82); }
+.stats { background: rgba(235, 243, 252, .92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.drag-handle { background: rgba(255, 255, 255, .82); color: var(--muted); box-shadow: 1px 1px 8px rgba(28, 51, 77, .12); }
+.drag-handle:hover { background: #fff; color: var(--primary); }
+.theme-dialog { width: 416px; box-shadow: 0 22px 80px #1c334d4d; }
+.theme-dialog::backdrop { background: #1c334d38; }
+.theme-dialog .select-row select, .threshold-grid input {
+  color: var(--text);
+  background: #f3f8fd;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.theme-dialog .close-button { min-width: 32px; min-height: 32px; }
+.theme-dialog .run-progress { margin: 7px 0 11px; color: var(--text); }
+.threshold-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.threshold-grid label { display: grid; gap: 4px; font-size: 11px; color: var(--muted); }
+.threshold-grid input { width: 100%; padding: 5px 8px; }
+.theme-dialog input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.weather-actions { display: flex; gap: 8px; margin-top: 10px; }
+.weather-actions button { padding: 7px 11px; border-radius: 4px; }
+.weather-actions .btn-ghost { background: var(--field-bg); }
+.theme-dialog .atmosphere-hint { margin: 7px 0 4px; }
+.stop-preview {
+  position: fixed;
+  z-index: 7;
+  right: 60px;
+  top: 101px;
+  padding: 8px 16px;
+  color: var(--on-primary);
+  background: var(--primary);
+  border-radius: 20px;
+  box-shadow: 0 3px 15px #1c334d40;
+}
+@media (max-width: 760px) {
+  .app .editor { padding-inline: clamp(23px, 8vw, 46px); }
+  .app .sidebar { position: absolute; inset: 0 auto 0 0; z-index: 5; width: var(--sidebar-w, 255px); }
+  .stats { display: none; }
+  .stop-preview { right: 13px; top: 96px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .sidebar, .app .drag-handle { transition: none; }
+}
+
+/* The sidebar is a pane of mist: mostly see-through, so the mountains show through. */
+.app .sidebar {
+  position: relative;
+  isolation: isolate;
+  background: rgba(229, 240, 252, .46);
+  backdrop-filter: blur(7px) saturate(1.04);
+  -webkit-backdrop-filter: blur(7px) saturate(1.04);
+}
+.app .rail {
+  background: rgba(229, 240, 252, .56);
+  backdrop-filter: blur(10px) saturate(1.04);
+  -webkit-backdrop-filter: blur(10px) saturate(1.04);
+}
+.app .statusbar { background: rgba(233, 243, 253, .72); }
+.app .sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 2px 4px at 94% 23%, #ffffffcc, transparent),
+    radial-gradient(ellipse 2px 3px at 96% 39%, #ffffffaa, transparent),
+    radial-gradient(ellipse 1.5px 3px at 5% 67%, #ffffffcc, transparent),
+    radial-gradient(ellipse 11% 52% at 99% 75%, #dbeafacc0, transparent),
+    radial-gradient(ellipse 17% 32% at 0 100%, #cfe2f7a0, transparent);
+  opacity: var(--rain-glass, 0);
+  transition: opacity 1.2s;
+}
+@media (max-width: 760px) { .app .sidebar { position: absolute; } }
+@media (prefers-reduced-motion: reduce) { .app .sidebar::before { transition: none; } }
