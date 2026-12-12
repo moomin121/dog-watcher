@@ -79,7 +79,7 @@ set_stage 600
 check "mist stage reached" "1" "$(js "MistWeatherProbe().level")"
 if wait_until 30 "(() => { const c = document.getElementById('weatherCanvas'); return !c.hidden && MistWeatherProbe().cloud > .9; })()"; then echo "  ok   mist clouds appear (stage 1)"; else echo "  FAIL no mist clouds"; fails=$((fails + 1)); fi
 check "weather canvas is on screen" "true" "$(canvas_on)"
-if wait_until 30 "MistWeatherProbe().plumes > 0"; then echo "  ok   rising mist is drawn ($(js "MistWeatherProbe().plumes") inked sprites)"; else echo "  FAIL no mist sprite drawn"; fails=$((fails + 1)); fi
+if wait_until 30 "MistWeatherProbe().plumes > 0"; then echo "  ok   rising mist is drawn ($(js "MistWeatherProbe().plumes") mist sprites)"; else echo "  FAIL no mist sprite drawn"; fails=$((fails + 1)); fi
 
 # Rainbow stage.
 set_stage 1100

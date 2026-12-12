@@ -371,8 +371,8 @@
   window.MistWeatherProbe = () => ({
     level, cloud, sunny, strike: Boolean(strike), flight: flight ? flight.kind : null,
     flightProgress: flight ? flight.progress : null, time, cloudAge: time - cloudSince,
-    // Number of distinct inked mist sprites the scene has drawn so far.
-    plumes: scene.inkMists ? scene.inkMists.filter(Boolean).length : 0,
+    // Number of distinct mist sprites the scene has drawn so far.
+    plumes: scene.mistShadows ? scene.mistShadows.filter(Boolean).length : 0,
     rain: scene.particles.length
   });
 })();

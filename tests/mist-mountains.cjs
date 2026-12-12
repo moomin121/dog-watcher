@@ -53,13 +53,18 @@ for (const name of ['forest-clear.webp', 'bamboo-canopy.webp', 'forest.png']) {
   assert.ok(!fs.existsSync(path.join(dir, 'assets', name)), `forest asset must not be copied: ${name}`);
 }
 
-// The weather is repainted for a pale sky: darker rain, bluer lightning, inked mist.
+// The weather is repainted for a pale sky: darker rain, bluer lightning.
+// Mist and clouds stay white; they are given a light blue-grey underside so white still reads.
 const scene = read('scene.js');
 assert.match(scene, /ctx\.strokeStyle = 'rgba\(64, 108, 164, ' \+ opacity \+ '\)'/);
 assert.doesNotMatch(scene, /'rgba\(199, 229, 234, '/);
-assert.match(scene, /inkMist\(frameIndex\)/);
-assert.match(scene, /tintCloud\(this\.whiteMists\[index\], '#4f74ab', \.52\)/);
-assert.doesNotMatch(scene, /drawBamboo|foregroundBamboo/);
+assert.match(scene, /const frame = this\.whiteMists\[frameIndex\];/);
+assert.match(scene, /ctx\.drawImage\(this\.mistShadow\(frameIndex\), -width \/ 2, -borderedHeight \/ 2 \+ height \* \.07, width, borderedHeight\);/);
+assert.match(scene, /tintCloud\(this\.whiteMists\[index\], '#7f9fc9', \.55\)/);
+assert.doesNotMatch(scene, /inkMist|inkMists|drawBamboo|foregroundBamboo/);
+const cloud = read('volume-cloud.js');
+assert.match(cloud, /vec3 base = mix\(vec3\(0\.60, 0\.69, 0\.80\), vec3\(0\.99, 0\.99, 0\.98\), light\)/);
+assert.doesNotMatch(cloud, /vec3\(0\.32, 0\.40, 0\.48\)/, 'cloud shadows must not fall back to the dark slate of the forest theme');
 
 // Drafts, progress and settings are stored apart from the bamboo theme.
 const sources = scripts.map(read).join('\n');
@@ -76,4 +81,4 @@ assert.match(read('weather.js'), /window\.MistWeatherProbe = \(\) =>/);
 const nav = require('../shared/site-nav.js');
 const items = nav.folders.flatMap(folder => folder.items);
 assert.deepEqual(items.filter(item => item.id === 'mist-mountains').map(item => item.title), ['雾隐青山']);
-console.log('PASS mist-mountains: own wallpaper, light palette, repainted weather, separate storage, navigation');
+console.log('PASS mist-mountains: own wallpaper, light palette, white clouds and mist, separate storage, navigation');

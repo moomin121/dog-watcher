@@ -122,13 +122,13 @@
     ctx.drawImage(image, 0, 0, width, height);
     // Use the source alpha as optical thickness. Offset a copy toward the
     // shadow side so the upper-left lobes stay lit and the wisps stay translucent.
-    const shade = tintCloud(base, '#607384', 1);
+    const shade = tintCloud(base, '#93aed2', 1);
     ctx.globalCompositeOperation = 'source-atop';
-    ctx.globalAlpha = .55;
+    ctx.globalAlpha = .42;
     ctx.drawImage(shade, width * .045, height * .14);
     const underside = ctx.createLinearGradient(0, height * .18, 0, height * .90);
-    underside.addColorStop(0, 'rgba(96,119,139,0)');
-    underside.addColorStop(1, 'rgba(96,119,139,.63)');
+    underside.addColorStop(0, 'rgba(147,174,210,0)');
+    underside.addColorStop(1, 'rgba(147,174,210,.5)');
     ctx.globalAlpha = 1;
     ctx.fillStyle = underside;
     ctx.fillRect(0, 0, width, height);
@@ -368,13 +368,14 @@
       this.paintedMist = Boolean(this.assets.mist);
       const source = this.paintedMist ? referenceCloud(this.assets.mist) : mistTexture();
       this.whiteMists = mistFrames(source);
-      this.inkMists = [];
+      this.mistShadows = [];
       this.colorMists = [];
     }
 
-    inkMist(index) {
-      // White mist vanishes against the pale sky of this painting, so each plume is washed with blue-grey ink.
-      return this.inkMists[index] ??= tintCloud(this.whiteMists[index], '#4f74ab', .52);
+    mistShadow(index) {
+      // Mist stays white. A soft blue-grey copy drawn just below gives it an underside,
+      // the way white clouds are read against a bright sky.
+      return this.mistShadows[index] ??= tintCloud(this.whiteMists[index], '#7f9fc9', .55);
     }
 
     puff(ctx, x, y, width, height, opacity, { colorMix = 0, hue = 0, tilt = 0, morph = 0, flip = false } = {}) {
@@ -384,11 +385,14 @@
       ctx.rotate(tilt);
       if (flip) ctx.scale(-1, 1);
       const frameIndex = Math.round(clamp(morph) * (this.whiteMists.length - 1));
-      const frame = this.inkMist(frameIndex);
+      const frame = this.whiteMists[frameIndex];
       // Include the extra height reserved for the curling tail without flattening the original cloud.
       const borderedHeight = height * 1.62;
       if (colorMix < .99) {
-        ctx.globalAlpha = opacity * (1 - colorMix * .57);
+        const body = opacity * (1 - colorMix * .57);
+        ctx.globalAlpha = Math.min(1, body * .62);
+        ctx.drawImage(this.mistShadow(frameIndex), -width / 2, -borderedHeight / 2 + height * .07, width, borderedHeight);
+        ctx.globalAlpha = Math.min(1, body * 1.3);
         ctx.drawImage(frame, -width / 2, -borderedHeight / 2, width, borderedHeight);
       }
       if (colorMix > .005) {

@@ -95,7 +95,8 @@
         float daylight = exp(-shade * 2.25);
         float silverLining = clamp((density - lightward) * 2.7, 0.0, 0.60);
         float light = clamp(daylight * 0.79 + silverLining + 0.14, 0.0, 1.0);
-        vec3 base = mix(vec3(0.32, 0.40, 0.48), vec3(0.98, 0.98, 0.97), light);
+        // White clouds: the shaded parts keep only a light blue-grey, as on a bright sky.
+      vec3 base = mix(vec3(0.60, 0.69, 0.80), vec3(0.99, 0.99, 0.98), light);
         base = mix(base, vec3(0.63, 0.72, 0.78), nearBank ? 0.0 : 0.27);
         float fringe = (1.0 - smoothstep(0.20, 0.62, density)) * smoothstep(0.22, 0.80, daylight);
         float arc = (p.x - uShape.y) * 5.5 + p.y * 1.4 + p.z * 0.24;

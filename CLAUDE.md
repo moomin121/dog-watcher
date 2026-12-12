@@ -6,7 +6,7 @@
 - `themes/meadow/`：风吹草低视频写作主题。
 - `themes/coastal-road/`：通向海边，代码驱动的海岸动态写作主题；独立 URL，只加载当前页资源，复用 shared 目录。正文草稿独立存储于 `writing-skin:coastal-road-pages:v1`。
   动效运行时是 `motion-bundle.js`（esbuild 打包的经典脚本，纹理以 data URI 内联）：`file://` 协议会拦截 ES 模块和本地图片的 WebGL 纹理上传，页面因此不能用 `<script type="module">` 直接跑 motion.js。修改 `motion.js / motion-model.js / scene-model.js / coastal-scene.js` 后必须跑 `themes/coastal-road/build-motion.sh`（依赖 esbuild 与带 Pillow 的 Python）重建 bundle，并把 index.html 里 motion-bundle.js 版本号 +1。`coastal-scene.js` 静态 import 了压缩纹理变体（`assets/*.texture.jpg|.webp`），源码只能在打包后运行。
-- `themes/mist-mountains/`：雾隐青山，由 `themes/bamboo-rain/` 当前工作区复制而来（天象逻辑、神兽、音效相同），换成浅蓝山水壁纸并整体改为浅色配色：墨蓝文字加白色光晕、磨砂顶栏与工具栏、半透明侧栏；雨丝、闪电改深蓝，上升水雾染蓝灰（`scene.js` 的 `inkMist`）才在浅色天空上可见；不加载竹林前景。草稿与进度用独立的 `writing-skin:mist-mountains-*` 存储键。复制后两边各自演进，改动不会自动同步；JS 全局名仍是 `Bamboo*`，仅 `window.MistWeatherProbe()` 例外。`file://` 下画布被本地图污染，不能读像素，测试只能靠探针。测试：`node tests/mist-mountains.cjs`、`tests/mist-mountains-browser.sh`。
+- `themes/mist-mountains/`：雾隐青山，由 `themes/bamboo-rain/` 当前工作区复制而来（天象逻辑、神兽、音效相同），换成浅蓝山水壁纸并整体改为浅色配色：墨蓝文字加白色光晕、磨砂顶栏与工具栏、半透明侧栏；雨丝、闪电改深蓝；云和水雾保持白色，靠淡蓝灰的底部阴影（`scene.js` 的 `mistShadow`、`volume-cloud.js` 里提亮的阴影色）在浅色天空上显形，不要把它们整体染灰；不加载竹林前景。草稿与进度用独立的 `writing-skin:mist-mountains-*` 存储键。复制后两边各自演进，改动不会自动同步；JS 全局名仍是 `Bamboo*`，仅 `window.MistWeatherProbe()` 例外。`file://` 下画布被本地图污染，不能读像素，测试只能靠探针。测试：`node tests/mist-mountains.cjs`、`tests/mist-mountains-browser.sh`。
 - `shared/site-nav.js`：唯一目录配置与渲染器；新增页面优先只改这里。
 - `shared/site-nav.css`：两个页面共用的目录样式。
 - `shared/chapter-sidebar.js` / `.css`：四个页面的侧栏外框，保留全书搜索和章卷按钮，下面直接展示原有「码字主题／其他」站点链接；不显示草稿、已发布、筛选、更多菜单或示例章节。
