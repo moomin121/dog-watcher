@@ -122,13 +122,13 @@
     ctx.drawImage(image, 0, 0, width, height);
     // Use the source alpha as optical thickness. Offset a copy toward the
     // shadow side so the upper-left lobes stay lit and the wisps stay translucent.
-    const shade = tintCloud(base, '#93aed2', 1);
+    const shade = tintCloud(base, '#a9c4e8', 1);
     ctx.globalCompositeOperation = 'source-atop';
-    ctx.globalAlpha = .42;
+    ctx.globalAlpha = .34;
     ctx.drawImage(shade, width * .045, height * .14);
     const underside = ctx.createLinearGradient(0, height * .18, 0, height * .90);
-    underside.addColorStop(0, 'rgba(147,174,210,0)');
-    underside.addColorStop(1, 'rgba(147,174,210,.5)');
+    underside.addColorStop(0, 'rgba(169,196,232,0)');
+    underside.addColorStop(1, 'rgba(169,196,232,.40)');
     ctx.globalAlpha = 1;
     ctx.fillStyle = underside;
     ctx.fillRect(0, 0, width, height);
@@ -164,7 +164,7 @@
         const opacity = clamp(fade * strands * volume * 1.55);
         const litSide = noise(u * 8.3 + 11.77, v * 8.3 + 11.66);
         const ridgeLight = clamp(.50 + (texture - litSide) * 2.8);
-        const light = mix(127, 251, clamp(volume * .63 + ridgeLight * .47));
+        const light = mix(186, 253, clamp(volume * .63 + ridgeLight * .47));
         const hue = fraction(angle / TAU + radius * .32) * palette.length;
         const index = Math.floor(hue);
         const offset = (y * size + x) * 4;
@@ -380,7 +380,7 @@
     mistShadow(index) {
       // Mist stays white. A soft blue-grey copy drawn just below gives it an underside,
       // the way white clouds are read against a bright sky.
-      return this.mistShadows[index] ??= tintCloud(this.whiteMists[index], '#7f9fc9', .55);
+      return this.mistShadows[index] ??= tintCloud(this.whiteMists[index], '#a6c2e8', .46);
     }
 
     puff(ctx, x, y, width, height, opacity, { colorMix = 0, hue = 0, tilt = 0, morph = 0, flip = false } = {}) {
@@ -395,7 +395,7 @@
       const borderedHeight = height * 1.62;
       if (colorMix < .99) {
         const body = opacity * (1 - colorMix * .57);
-        ctx.globalAlpha = Math.min(1, body * .62);
+        ctx.globalAlpha = Math.min(1, body * .40);
         ctx.drawImage(this.mistShadow(frameIndex), -width / 2, -borderedHeight / 2 + height * .07, width, borderedHeight);
         ctx.globalAlpha = Math.min(1, body * 1.3);
         ctx.drawImage(frame, -width / 2, -borderedHeight / 2, width, borderedHeight);

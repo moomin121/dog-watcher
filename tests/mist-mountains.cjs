@@ -60,10 +60,14 @@ assert.match(scene, /ctx\.strokeStyle = 'rgba\(64, 108, 164, ' \+ opacity \+ '\)
 assert.doesNotMatch(scene, /'rgba\(199, 229, 234, '/);
 assert.match(scene, /const frame = this\.whiteMists\[frameIndex\];/);
 assert.match(scene, /ctx\.drawImage\(this\.mistShadow\(frameIndex\), -width \/ 2, -borderedHeight \/ 2 \+ height \* \.07, width, borderedHeight\);/);
-assert.match(scene, /tintCloud\(this\.whiteMists\[index\], '#7f9fc9', \.55\)/);
+assert.match(scene, /tintCloud\(this\.whiteMists\[index\], '#a6c2e8', \.46\)/);
 assert.doesNotMatch(scene, /inkMist|inkMists|drawBamboo|foregroundBamboo/);
 const cloud = read('volume-cloud.js');
-assert.match(cloud, /vec3 base = mix\(vec3\(0\.60, 0\.69, 0\.80\), vec3\(0\.99, 0\.99, 0\.98\), light\)/);
+assert.match(cloud, /vec3 base = mix\(vec3\(0\.76, 0\.84, 0\.93\), vec3\(1\.0, 1\.0, 1\.0\), light\)/);
+assert.match(cloud, /float light = clamp\(daylight \* 0\.60 \+ silverLining \+ 0\.36, 0\.0, 1\.0\);/);
+// A pale sky shows every blur, so the ray-marched bank is rendered at a higher resolution than the forest theme.
+assert.match(cloud, /const scale = quality < 1 \? \.40 : \.64;/);
+assert.match(cloud, /const pixels = Math\.min\(960, /);
 assert.doesNotMatch(cloud, /vec3\(0\.32, 0\.40, 0\.48\)/, 'cloud shadows must not fall back to the dark slate of the forest theme');
 
 // The golden dragon is the user's animated GIF, packed by tools/build-dragon-sheet.py.

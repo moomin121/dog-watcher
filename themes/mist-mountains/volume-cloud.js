@@ -94,10 +94,10 @@
         float shade = lightward * 0.66 + cloudDensity(p + sun * 0.25) * 0.63;
         float daylight = exp(-shade * 2.25);
         float silverLining = clamp((density - lightward) * 2.7, 0.0, 0.60);
-        float light = clamp(daylight * 0.79 + silverLining + 0.14, 0.0, 1.0);
+        float light = clamp(daylight * 0.60 + silverLining + 0.36, 0.0, 1.0);
         // White clouds: the shaded parts keep only a light blue-grey, as on a bright sky.
-      vec3 base = mix(vec3(0.60, 0.69, 0.80), vec3(0.99, 0.99, 0.98), light);
-        base = mix(base, vec3(0.63, 0.72, 0.78), nearBank ? 0.0 : 0.27);
+      vec3 base = mix(vec3(0.76, 0.84, 0.93), vec3(1.0, 1.0, 1.0), light);
+        base = mix(base, vec3(0.82, 0.89, 0.97), nearBank ? 0.0 : 0.30);
         float fringe = (1.0 - smoothstep(0.20, 0.62, density)) * smoothstep(0.22, 0.80, daylight);
         float arc = (p.x - uShape.y) * 5.5 + p.y * 1.4 + p.z * 0.24;
         vec3 pastel = 0.70 + 0.27 * cos(arc * 2.5 + vec3(0.0, 2.094, 4.189));
@@ -165,8 +165,8 @@
     render(width, height, frame, quality) {
       const { gl, canvas, uniforms } = this;
       if (!gl || gl.isContextLost()) return false;
-      const scale = quality < 1 ? .29 : .46;
-      const pixels = Math.min(720, Math.ceil(width * scale));
+      const scale = quality < 1 ? .40 : .64;
+      const pixels = Math.min(960, Math.ceil(width * scale));
       const rows = Math.max(24, Math.ceil(height * scale));
       const packedHeight = rows * 2 + 2;
       const resized = pixels !== canvas.width || packedHeight !== canvas.height;
