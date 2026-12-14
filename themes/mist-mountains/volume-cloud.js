@@ -33,12 +33,13 @@
       mat2 curl = mat2(cos(turn), -sin(turn), sin(turn), cos(turn));
       vec2 flow = mix(vec2(p.x * 3.6, p.z), curl * spiral + vec2(uShape.y * 3.6, 0.0), centerBand * 0.77);
       vec3 wind = vec3(uTime * 0.056, -uTime * 0.014, uTime * 0.039);
-      vec3 q = vec3(flow.x * clamp(uShape.x * 0.30, 1.9, 3.7), p.y * 4.2, flow.y * 2.4) - wind;
+      // Rounder lobes: a wide, shallow sky would otherwise smear the noise into horizontal streaks.
+      vec3 q = vec3(flow.x * clamp(uShape.x * 0.58, 2.6, 6.4), p.y * 3.1, flow.y * 2.4) - wind;
       float shape = noise(q);
       float detail = noise(q * 2.15 + vec3(5.2, 3.6, 8.4) + wind * 0.65);
       float wisps = noise(q * 4.3 + vec3(3.7, 6.2, 1.3));
       float nearBank = smoothstep(-0.32, 0.32, p.z);
-      float lobes = noise(vec3(flow.x * 1.55 + 3.1, 7.3 - wind.y, flow.y * 1.4 + 12.0) - wind);
+      float lobes = noise(vec3(flow.x * 2.35 + 3.1, 7.3 - wind.y, flow.y * 1.6 + 12.0) - wind);
       float billow = smoothstep(0.27, 0.72, lobes);
       float loft = mix(0.47, 0.34 + billow * 0.43, nearBank) + uWeather.y * 0.091;
       loft += centerBand * uWeather.y * 0.085;
@@ -96,12 +97,14 @@
         float silverLining = clamp((density - lightward) * 2.7, 0.0, 0.60);
         float light = clamp(daylight * 0.60 + silverLining + 0.36, 0.0, 1.0);
         // White clouds: the shaded parts keep only a light blue-grey, as on a bright sky.
-      vec3 base = mix(vec3(0.76, 0.84, 0.93), vec3(1.0, 1.0, 1.0), light);
+        vec3 base = mix(vec3(0.76, 0.84, 0.93), vec3(1.0, 1.0, 1.0), light);
         base = mix(base, vec3(0.82, 0.89, 0.97), nearBank ? 0.0 : 0.30);
         float fringe = (1.0 - smoothstep(0.20, 0.62, density)) * smoothstep(0.22, 0.80, daylight);
         float arc = (p.x - uShape.y) * 5.5 + p.y * 1.4 + p.z * 0.24;
-        vec3 pastel = 0.70 + 0.27 * cos(arc * 2.5 + vec3(0.0, 2.094, 4.189));
-        base = mix(base, pastel * 0.58 + base * 0.42, uWeather.z * fringe * 0.78);
+        vec3 pastel = 0.84 + 0.16 * cos(arc * 2.5 + vec3(0.0, 2.094, 4.189));
+        // Colour only the sunlit fringe; tinted shadow reads as dirt on a pale sky.
+        float sunlit = 0.25 + 0.75 * smoothstep(0.55, 1.0, light);
+        base = mix(base, pastel * 0.52 + base * 0.48, uWeather.z * fringe * 0.72 * sunlit);
         float openingLight = exp(-9.0 * abs(p.x - uOpening.x) - 4.0 * abs(p.y - 0.46));
         base += vec3(0.30, 0.19, 0.09) * openingLight * uOpening.z * (0.38 + daylight * 0.62);
         vec3 fromFlash = (p - uFlash.xyz) * vec3(5.3, 3.6, 1.35);

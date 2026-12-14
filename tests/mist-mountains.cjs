@@ -69,6 +69,11 @@ assert.match(cloud, /float light = clamp\(daylight \* 0\.60 \+ silverLining \+ 0
 assert.match(cloud, /const scale = quality < 1 \? \.40 : \.64;/);
 assert.match(cloud, /const pixels = Math\.min\(960, /);
 assert.doesNotMatch(cloud, /vec3\(0\.32, 0\.40, 0\.48\)/, 'cloud shadows must not fall back to the dark slate of the forest theme');
+// The noise is scaled to the wide, shallow sky so the bank grows round lobes instead of horizontal streaks.
+assert.match(cloud, /vec3 q = vec3\(flow\.x \* clamp\(uShape\.x \* 0\.58, 2\.6, 6\.4\), p\.y \* 3\.1, flow\.y \* 2\.4\) - wind;/);
+// Rainbow light is a pale tint on the sunlit fringe only; colouring the shaded body reads as dirt.
+assert.match(cloud, /vec3 pastel = 0\.84 \+ 0\.16 \* cos\(arc \* 2\.5 \+ vec3\(0\.0, 2\.094, 4\.189\)\);/);
+assert.match(cloud, /uWeather\.z \* fringe \* 0\.72 \* sunlit\);/);
 
 // The golden dragon is the user's animated GIF, packed by tools/build-dragon-sheet.py.
 const dragon = read('scene.js');
