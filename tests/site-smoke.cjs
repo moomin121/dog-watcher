@@ -9,7 +9,8 @@ const pages = [
   { file: 'write.html', id: 'dog-watcher', shared: 'shared/site-nav.js' },
   { file: 'themes/meadow/index.html', id: 'meadow', shared: '../../shared/site-nav.js' },
   { file: 'themes/coastal-road/index.html', id: 'coastal-road', shared: '../../shared/site-nav.js' },
-  { file: 'themes/christmas/index.html', id: 'christmas', shared: '../../shared/site-nav.js' }
+  { file: 'themes/christmas/index.html', id: 'christmas', shared: '../../shared/site-nav.js' },
+  { file: 'themes/bamboo-rain/index.html', id: 'bamboo-rain', shared: '../../shared/site-nav.js' }
 ];
 const local = (p) => path.join(ROOT, p);
 const exists = (p) => fs.existsSync(local(p));
@@ -17,7 +18,7 @@ const source = (p) => fs.readFileSync(local(p), 'utf8');
 
 assert.equal(nav.folders.length, 2);
 assert.deepEqual(nav.folders.map((f) => f.label), ['码字主题', '其他']);
-assert.deepEqual(nav.folders.flatMap((f) => f.items.map((i) => i.title)), ['风吹草低', '通向海边', '圣诞快乐', '狗狗督查']);
+assert.deepEqual(nav.folders.flatMap((f) => f.items.map((i) => i.title)), ['风吹草低', '通向海边', '圣诞快乐', '竹雨生祥', '狗狗督查']);
 for (const folder of nav.folders) for (const item of folder.items) {
   assert.match(item.href, /^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.html$/i);
   assert.ok(exists(item.href.replace(/\/$/, '/index.html')), `missing route: ${item.href}`);
@@ -26,12 +27,18 @@ for (const folder of nav.folders) for (const item of folder.items) {
 for (const page of pages) {
   const html = source(page.file);
   assert.match(html, new RegExp(`<body[^>]*data-page-id=["']${page.id}["']`));
-  assert.match(html, new RegExp(`(?:href|src)=["']${page.shared.replaceAll('/', '\\/')}\\?v=17["']`));
+  assert.match(html, new RegExp(`(?:href|src)=["']${page.shared.replaceAll('/', '\\/')}\\?v=19["']`));
   assert.match(html, /class=["']chapter-sidebar["']/);
   assert.match(html, /chapter-sidebar\.js\?v=2/);
   assert.ok(html.indexOf("chapter-sidebar.js") < html.indexOf("site-nav.js"), "chapter sidebar must mount before site links");
-  assert.match(html, new RegExp(`<title>[^<]*(?:${page.id === 'meadow' ? '风吹草低' : page.id === 'coastal-road' ? '通向海边' : page.id === 'christmas' ? '圣诞快乐' : '狗狗督查'})`));
+  assert.match(html, new RegExp(`<title>[^<]*(?:${page.id === 'meadow' ? '风吹草低' : page.id === 'coastal-road' ? '通向海边' : page.id === 'christmas' ? '圣诞快乐' : page.id === 'bamboo-rain' ? '竹雨生祥' : '狗狗督查'})`));
 }
+
+const bamboo = source('themes/bamboo-rain/index.html');
+for (const [index, value] of [20, 50, 100, 150].entries()) {
+  assert.match(bamboo, new RegExp('id="milestone' + (index + 1) + '"[^>]*value="' + value + '"'));
+}
+assert.match(bamboo, /id="flightInterval"[^>]*value="50"/);
 
 const meadow = source('themes/meadow/index.html');
 assert.doesNotMatch(meadow, /id="backgroundStatus"/);
