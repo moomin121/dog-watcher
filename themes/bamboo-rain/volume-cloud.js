@@ -129,6 +129,9 @@
         float iridescence = outerColor * hueReach * litEdge * 0.66;
         vec3 scatteredLight = vec3(1.0, 0.86, 0.62) * gold + spectrum * iridescence;
         base += (1.0 - base) * scatteredLight * uLight.w * cloudLight;
+        // Lift the colored highlights along thin cloud edges without filling the shadows.
+        float rimLight = uLight.w * cloudLight * outerColor * hueReach * litEdge * litEdge;
+        base += (spectrum - 0.44) * rimLight * 0.85;
         vec2 openingOffset = (p.xy - vec2(uOpening.x, uLight.x)) * vec2(5.0, 3.6);
         float openingLight = exp(-dot(openingOffset, openingOffset));
         base += vec3(0.15, 0.095, 0.05) * openingLight * uOpening.z * litEdge;

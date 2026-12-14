@@ -269,7 +269,7 @@ for (const side of [-1, 1]) {
     assert.ok(side < 0 ? sample.x < mist.textLeft : sample.x > mist.textRight);
   }
   assert.ok(rising.opacity > start.opacity);
-  assert.ok(rising.width >= start.width * 1.35 && rising.width < 125);
+  assert.ok(rising.width >= start.width * 1.35 && rising.width < 150);
   assert.ok(rising.width > far.width && rising.opacity > far.opacity);
   assert.ok(text.x > mist.textLeft && text.x < mist.textRight);
   assert.ok(text.opacity < far.opacity);

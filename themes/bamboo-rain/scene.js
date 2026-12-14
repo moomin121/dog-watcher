@@ -532,8 +532,11 @@
         const aspect = [.65, .68, .55, .61, 1.32][shape];
         const merge = smooth(pull);
         const extent = Math.min(w * stream.span * (text ? 1.08 : 1.20), text ? 182 : 150);
-        const span = extent * mix(.56, 1, rise);
-        const height = Math.min(span * aspect * (.84 + .29 * stream.loft), h * .16);
+        const sideRoom = text ? 0 : smooth(margin / extent);
+        const sideScale = text ? 1 : mix(1.06, 1.19, sideRoom);
+        const span = extent * sideScale * mix(.56, 1, rise);
+        const loft = aspect * (.84 + .29 * stream.loft) * (1 + .14 * sideRoom);
+        const height = Math.min(span * loft, h * (text ? .16 : mix(.17, .20, sideRoom)));
         const drift = (text ? span * .12 : Math.min(margin * .19, span * .32)) * sway * (1 - rise);
         const landing = top + sky * mix(.43, .64, stream.lane);
         const x = lane + drift;
@@ -544,7 +547,10 @@
         const clearance = Math.max(this.textLeft - x, x - this.textRight);
         const besideText = smooth((clearance + span * .28) / (span * .88));
         const inSky = 1 - smooth((y - top - sky * .62) / (sky * .40));
-        const visibility = text ? .32 : mix(.26, 1, Math.max(inSky, besideText)) * (foreground ? 1 : .64);
+        // Give clouds more body beside the editor, where they can stay clear of the text.
+        const clearSky = Math.max(inSky, besideText);
+        const sideOpacity = 1 + clearSky * mix(.16, .44, sideRoom);
+        const visibility = text ? .32 : mix(.26, 1, clearSky) * sideOpacity * (foreground ? 1 : .64);
         const fade = stream.joining ? 1 - smooth((pull - .38) / .62) : 1;
         const opacity = cloud * (.17 + stream.density * .48) * mix(.21, 1, rise) * visibility * fade;
         this.risingCloud(ctx, stream, x, y, span, height, opacity, .065 * sway * (1 - rise));
@@ -659,9 +665,9 @@
         ctx.globalCompositeOperation = 'screen';
         const aspect = radiusY / radiusX;
         glow(ctx, eye.x, eye.y, radiusX * .43,
-          'rgba(255, 217, 156, ' + eye.strength * .55 + ')', aspect);
+          'rgba(255, 217, 156, ' + eye.strength * .65 + ')', aspect);
         glow(ctx, eye.x, eye.y, radiusX * .18,
-          'rgba(255, 246, 215, ' + eye.strength * .65 + ')', aspect * 1.05);
+          'rgba(255, 246, 215, ' + eye.strength * .75 + ')', aspect * 1.05);
         ctx.restore();
       }
 
