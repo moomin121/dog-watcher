@@ -6,18 +6,18 @@
   <meta name="theme-color" content="#122c29">
   <title>竹雨生祥 · 动态码字主题</title>
   <link rel="stylesheet" href="../coastal-road/styles.css?v=11">
-  <link rel="stylesheet" href="theme.css?v=13">
+  <link rel="stylesheet" href="theme.css?v=14">
   <script src="../coastal-road/stats.js?v=3" defer></script>
-  <script src="weather-model.js?v=14" defer></script>
-  <script src="volume-cloud.js?v=10" defer></script>
+  <script src="weather-model.js?v=15" defer></script>
+  <script src="volume-cloud.js?v=11" defer></script>
   <script src="assets/rising-clouds.js?v=1" defer></script>
-  <script src="scene.js?v=30" defer></script>
+  <script src="scene.js?v=31" defer></script>
   <script src="assets/rain-recording.js?v=1" defer></script>
   <script src="assets/thunder-recording.js?v=1" defer></script>
   <script src="audio.js?v=12" defer></script>
   <script src="weather.js?v=21" defer></script>
   <script src="../../shared/writer-indent.js" defer></script>
-  <script src="app.js?v=1" defer></script>
+  <script src="app.js?v=2" defer></script>
   <link rel="stylesheet" href="../../shared/site-nav.css?v=14">
   <link rel="stylesheet" href="../../shared/chapter-sidebar.css?v=2">
   <script src="../../shared/chapter-sidebar.js?v=2" defer></script>
@@ -110,7 +110,9 @@
     </div>
     <aside class="stats" id="statsPanel" aria-label="字数统计">
       <div class="stats-head"><span>字数统计</span><button id="statsClose" type="button" aria-label="关闭字数统计">×</button></div>
-      <figure class="stats-visual"><img src="../coastal-road/assets/icons/stats-visual.gif" alt="" width="80" height="80"></figure>
+      <figure class="stats-visual">
+        <span class="stats-typing" id="statsTyping" aria-hidden="true"><img src="assets/stats-typing.webp" alt="" width="80" height="3360"></span>
+      </figure>
       <div class="stat-rows">
         <div><span>本章字数</span><b id="statChapter">0</b></div>
         <div><span>码字速率(字/分)</span><b id="statSpeed">0</b></div>
@@ -148,7 +150,7 @@
         </select>
         <button id="testCreature" class="btn-ghost" type="button">试听</button>
       </div>
-      <label class="range-row" for="flightDuration"><span>神兽飞越时长</span><output id="flightDurationValue" for="flightDuration">10 秒</output><input id="flightDuration" type="range" min="5" max="18" step="1" value="10"></label>
+      <label class="range-row" for="flightDuration"><span>神兽飞越时长</span><output id="flightDurationValue" for="flightDuration">6 秒</output><input id="flightDuration" type="range" min="3" max="18" step="1" value="6"></label>
       <label class="range-row" for="weatherVolume"><span>音量</span><output id="weatherVolumeValue" for="weatherVolume">25%</output><input id="weatherVolume" type="range" min="0" max="100" value="25"></label>
       <label class="select-row">阶段<select id="previewStage"><option value="0">雨</option><option value="1">水雾升起</option><option value="2">凝成小漩涡</option><option value="3">漩涡渐大</option><option value="4">闪电</option><option value="5">七彩祥云</option><option value="6">吉祥兽</option></select></label>
       <div class="weather-actions"><button id="startPreview" class="btn-primary" type="button">预览阶段</button><button id="testThunder" class="btn-ghost" type="button">试听雷声</button></div>

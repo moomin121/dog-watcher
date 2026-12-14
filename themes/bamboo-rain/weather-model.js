@@ -3,7 +3,7 @@
 
   const DEFAULTS = Object.freeze({
     thresholds: Object.freeze([20, 50, 100, 150]),
-    motion: true, sound: true, creatures: true, volume: 25, flightDuration: 10, flightInterval: 50
+    motion: true, sound: true, creatures: true, volume: 25, flightDuration: 6, flightDurationVersion: 1, flightInterval: 50
   });
   const NAMES = ['竹林雨声', '水雾升起', '凝成小漩涡', '七彩祥云', '吉祥兽'];
   const CREATURES = ['dragon', 'phoenix', 'koi', 'crane', 'qilin', 'horse', 'deer'];
@@ -53,7 +53,11 @@
       if (typeof saved?.[key] === 'boolean') settings[key] = saved[key];
     }
     if (Number.isFinite(saved?.volume)) settings.volume = clamp(saved.volume, 0, 100);
-    if (Number.isFinite(saved?.flightDuration)) settings.flightDuration = clamp(Math.round(saved.flightDuration), 5, 18);
+    // Older settings stored the 10-second default even before touching the slider.
+    const duration = saved?.flightDuration;
+    if (Number.isFinite(duration) && (duration !== 10 || saved.flightDurationVersion === 1)) {
+      settings.flightDuration = clamp(Math.round(duration), 3, 18);
+    }
     if (Number.isSafeInteger(saved?.flightInterval) && saved.flightInterval > 0 && saved.flightInterval <= 1000000) {
       settings.flightInterval = saved.flightInterval;
     }

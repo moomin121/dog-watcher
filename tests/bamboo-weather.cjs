@@ -64,10 +64,12 @@ assert.deepEqual([149, 150, 199, 200, 249, 250, 400].map(n => flightMilestones(n
   [0, 0, 0, 1, 1, 2, 5]);
 const custom = parseSettings({stageVersion: 2, thresholds: [5, 8, 12, 18], flightInterval: 7});
 assert.deepEqual([18, 24, 25, 32, 31].map(n => flightMilestones(n, custom)), [0, 0, 1, 2, 1]);
-assert.equal(settings.flightDuration, 10);
+assert.equal(settings.flightDuration, 6);
+assert.equal(parseSettings({flightDuration: 10}).flightDuration, 6);
+assert.equal(parseSettings({flightDuration: 10, flightDurationVersion: 1}).flightDuration, 10);
 assert.equal(parseSettings({flightDuration: 16}).flightDuration, 16);
 assert.equal(parseSettings({flightDuration: 28}).flightDuration, 18);
-assert.equal(parseSettings({flightDuration: 1}).flightDuration, 5);
+assert.equal(parseSettings({flightDuration: 1}).flightDuration, 3);
 assert.equal(sizeLimit(50, settings.thresholds), 0);
 assert.equal(sizeLimit(100, settings.thresholds), .64);
 assert.equal(sizeLimit(150, settings.thresholds), .88);

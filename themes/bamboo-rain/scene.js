@@ -632,60 +632,6 @@
       return { ...eye, strength: sunny * coverage * breath * (1 - shadow) * (1 - .24 * overlap) };
     }
 
-    radiateVortexLight(ctx, eye, lobes, angle, sunny) {
-      const { x, y, radiusX, radiusY, strength } = eye;
-      if (strength < .005) return;
-      if (!this.vortexLightCanvas) {
-        this.vortexLightCanvas = surface(144, 56);
-        this.vortexLightPixels = this.vortexLightCanvas.getContext('2d').createImageData(144, 56);
-      }
-      const canvas = this.vortexLightCanvas;
-      const { width, height } = canvas;
-      const pixels = this.vortexLightPixels;
-      const data = pixels.data;
-      // Sample the openings between cloud lobes once per direction. Light in
-      // those gaps falls off more slowly than light behind the denser clouds.
-      const rays = Array.from({ length: 112 }, (_, i) => {
-        const a = i * TAU / 112 - Math.PI;
-        const dx = .56 * Math.cos(a);
-        const dy = .45 * Math.sin(a);
-        let depth = 0;
-        for (const lobe of lobes) {
-          const ox = (lobe.x - x) / radiusX;
-          const oy = (lobe.y - y) / radiusY;
-          depth += Math.exp(-((dx - ox) ** 2 * 20 + (dy - oy) ** 2 * 15)) * (1 + lobe.depth * .45);
-        }
-        return Math.exp(-2.2 * depth) * (.58 + .42 * Math.sin(a * 11 - angle * 1.6 + Math.sin(a * 4)));
-      });
-      const reach = mix(.27, .95, sunny);
-      for (let row = 0; row < height; row++) {
-        const dy = 2 * (row + .5) / height - 1;
-        for (let col = 0; col < width; col++) {
-          const dx = 2 * (col + .5) / width - 1;
-          const r = Math.hypot(dx, dy);
-          const a = Math.atan2(dy, dx);
-          const sample = (a + Math.PI) / TAU * rays.length;
-          const index = Math.floor(sample) % rays.length;
-          const opening = mix(rays[index], rays[(index + 1) % rays.length], sample - Math.floor(sample));
-          const edge = 1 - smooth((r - reach * .58) / (reach * .42));
-          const core = Math.exp(-r * r * 92);
-          const beam = smooth(r * 7) * opening * .5 * edge;
-          const fringe = smooth((r - .16) * 3) * .48;
-          const i = (row * width + col) * 4;
-          data[i] = mix(255, 220 + 35 * Math.cos(a * 2 + .3), fringe);
-          data[i + 1] = mix(222 + 31 * core, 222 + 30 * Math.cos(a * 2 + 2.39), fringe);
-          data[i + 2] = mix(149 + 90 * core, 219 + 36 * Math.cos(a * 2 + 4.49), fringe);
-          data[i + 3] = 255 * strength * clamp(.95 * core + .31 * Math.exp(-r * r * 8) * edge + beam);
-        }
-      }
-      canvas.getContext('2d').putImageData(pixels, 0, 0);
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(canvas, x - radiusX, y - radiusY * .83, radiusX * 2, radiusY * 1.66);
-      ctx.restore();
-    }
-
     vortex(ctx, frame, density, eye) {
       const { sunny, vortexAngle = 0 } = frame;
       if (density < .006) return;
@@ -718,7 +664,13 @@
       };
       for (const lobe of lobes) if (lobe.depth < 0) paintLobe(lobe);
 
-      this.radiateVortexLight(ctx, eye, lobes, vortexAngle, sunny);
+      if (eye.strength > .005) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        glow(ctx, eye.x, eye.y, radiusX * .55,
+          'rgba(255, 210, 140, ' + eye.strength * .43 + ')', radiusY / radiusX * .92);
+        ctx.restore();
+      }
 
       // The near rim overlaps the distant rim throughout the rotation.
       for (const lobe of lobes) if (lobe.depth >= 0) paintLobe(lobe);

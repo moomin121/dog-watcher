@@ -76,7 +76,26 @@
     redoStack = [];
     committedSnapshot = snapshot();
   }
+  const statsTyping = $('statsTyping');
+  let statsTypingTimer;
+  function pauseStatsTyping() {
+    clearTimeout(statsTypingTimer);
+    statsTyping.classList.remove('is-typing');
+  }
+  function animateStatsTyping(event) {
+    const typing = /^(insertText|insertCompositionText|insertFromComposition|insertLineBreak|insertParagraph)$/.test(event.inputType);
+    if (!event.isTrusted || !typing) return;
+    clearTimeout(statsTypingTimer);
+    statsTyping.classList.add('is-typing');
+    statsTypingTimer = setTimeout(pauseStatsTyping, 420);
+  }
+  body.addEventListener('blur', pauseStatsTyping);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseStatsTyping();
+  });
+
   function handleCommit(event) {
+    animateStatsTyping(event);
     if (composing || event.isComposing) {
       compositionHasTrustedInput ||= event.isTrusted;
       fitText();

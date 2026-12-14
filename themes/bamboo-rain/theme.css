@@ -93,6 +93,25 @@
   box-shadow: none;
   text-shadow: 0 1px 4px #0c292acc;
 }
+.stats-typing {
+  display: block;
+  width: 80px;
+  height: 80px;
+  overflow: hidden;
+}
+.stats-visual .stats-typing img {
+  width: 80px;
+  height: 3360px; /* 42 frames, each 80 CSS pixels high. */
+  max-width: none;
+  animation: stats-typing-frames 1.68s steps(42) infinite paused;
+}
+.stats-typing.is-typing img { animation-play-state: running; }
+@keyframes stats-typing-frames {
+  to { transform: translateY(-100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stats-visual .stats-typing img { animation: none; }
+}
 .stat-rows > div { color: var(--muted); }
 .stat-rows b { color: var(--text); }
 .drag-handle { background: #27473e; color: var(--text); }

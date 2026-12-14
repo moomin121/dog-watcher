@@ -119,11 +119,13 @@
         // additive color saturates to white where the volume is already lit.
         float outerColor = smoothstep(0.17, 0.58, distanceToEye);
         float hueReach = 1.0 - smoothstep(0.60 + uWeather.z * 0.43, 0.97 + uWeather.z * 0.54, distanceToEye);
-        float colorWeight = uWeather.z * outerColor * hueReach * (0.58 + 0.14 * daylight);
+        // Keep colored light within the visible cloud bank as the lower haze thins.
+        float cloudLight = 1.0 - smoothstep(0.48, 0.77, uv.y);
+        float colorWeight = uWeather.z * outerColor * hueReach * cloudLight * (0.58 + 0.14 * daylight);
         vec3 tintedCloud = spectrum * (0.50 + 0.46 * light);
         base = mix(base, tintedCloud, colorWeight);
         vec3 scatteredLight = mix(vec3(1.0, 0.86, 0.62), spectrum, outerColor * 0.87);
-        base += scatteredLight * scattering * mix(1.05, 0.64, outerColor);
+        base += scatteredLight * scattering * mix(1.05, 0.64, outerColor) * cloudLight;
         float openingLight = exp(-9.0 * abs(p.x - uOpening.x) - 4.0 * abs(p.y - uLight.x));
         base += vec3(0.15, 0.095, 0.05) * openingLight * uOpening.z * daylight;
         vec3 fromFlash = (p - uFlash.xyz) * vec3(5.3, 3.6, 1.35);
