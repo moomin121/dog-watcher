@@ -167,9 +167,10 @@
 
   function creaturePose(kind, progress, opacity) {
     const dragon = kind === 'dragon';
+    const kun = kind === 'koi';
     const direction = ['dragon', 'koi', 'qilin'].includes(kind) ? 1 : -1;
     const travel = .75 * progress + .25 * smooth(progress);
-    const distance = dragon ? .68 : kind === 'koi' ? .76 : .94;
+    const distance = dragon ? .68 : kun ? 1.03 : .94;
     const x = .5 + direction * (travel - .5) * distance;
     const reveal = smooth(progress / .33) * smooth((1 - progress) / .26) * opacity;
     const arch = Math.sin(progress * Math.PI);
@@ -177,7 +178,9 @@
       x, direction, visible: reveal,
       opening: smooth(progress / .29) * smooth((1 - progress) / .32) * opacity,
       arc: dragon ? .17 - .22 * arch + .11 * smooth((progress - .58) / .34)
-        : .10 - .14 * arch + .035 * Math.sin(progress * Math.PI * 2),
+        : kun ? .16 - .21 * arch - .08 * Math.sin(progress * Math.PI * 2)
+          : .10 - .14 * arch + .035 * Math.sin(progress * Math.PI * 2),
+      bank: kun ? -.12 * Math.cos(progress * Math.PI * 2) * arch : 0,
       scale: .90 + .10 * arch
     };
   }

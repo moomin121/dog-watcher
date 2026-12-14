@@ -258,7 +258,7 @@
   const creatureArt = {
     dragon: { file: 'giant-dragon.gif', focus: [.72, .35], direction: 1, large: true, zoom: 1 },
     phoenix: { file: 'giant-phoenix.gif', focus: [.53, .40], direction: 1, large: true, zoom: 1.13 },
-    koi: { file: 'giant-kun.gif', focus: [.67, .44], direction: 1, large: true, zoom: 1 },
+    koi: { file: 'giant-kun.gif', focus: [.64, .48], direction: 1, large: true, zoom: .94 },
     crane: { file: 'crane.gif', focus: [.56, .51], direction: 1, large: false, zoom: 1.55 },
     qilin: { file: 'qilin.gif', focus: [.49, .30], direction: 1, large: false, zoom: 1.23 },
     horse: { file: 'horse.gif', focus: [.48, .255], direction: 1, large: false, zoom: 1.27 },
@@ -473,7 +473,7 @@
       this.nextMistAt = -Infinity;
     }
 
-    advanceMist(time, activity, condensing = false, vortexAngle = 0) {
+    advanceMist(time, activity, condensing = false) {
       if (activity && time >= this.nextMistAt) {
         const stream = this.streams[this.mistIndex++ % this.streams.length];
         this.mist.push({ ...stream, born: time, delivered: 0 });
@@ -483,10 +483,7 @@
       let arriving = 0;
       this.mist = this.mist.filter(plume => {
         const { pull } = mistTiming(plume, time);
-        if (pull > 0 && plume.joining === undefined) {
-          plume.joining = condensing;
-          plume.entryAngle = vortexAngle;
-        }
+        if (pull > 0 && plume.joining === undefined) plume.joining = condensing;
         if (plume.joining && condensing) {
           const delivered = smooth(pull);
           arriving += (delivered - plume.delivered) * plume.density * .50;
@@ -520,9 +517,8 @@
       };
     }
 
-    incomingClouds(ctx, { cloud, time, size = 0, vortexAngle = 0 }, foreground = false) {
+    incomingClouds(ctx, { cloud, time }, foreground = false) {
       const { w, h, top, sky } = this;
-      const eye = this.vortexGeometry(size);
       for (const stream of this.mist) {
         if (stream.near !== foreground || time < stream.born) continue;
         const { rise, pull } = mistTiming(stream, time);
@@ -535,29 +531,23 @@
         const sway = wave(time, foreground ? .31 : .21, phase);
         const aspect = [.65, .68, .55, .61, 1.32][shape];
         const merge = smooth(pull);
-        const extent = Math.min(w * stream.span, text ? 168 : 124);
-        const stretch = stream.joining ? Math.sin(Math.PI * pull) : 0;
-        const span = extent * mix(.56, 1, rise) * (1 + stretch * .19);
-        const height = Math.min(span * aspect * (.84 + .29 * stream.loft), h * .145) * (1 - stretch * .28);
-        const drift = (text ? span * .12 : Math.min(margin * .19, span * .32)) * sway;
+        const extent = Math.min(w * stream.span * (text ? 1.08 : 1.20), text ? 182 : 150);
+        const span = extent * mix(.56, 1, rise);
+        const height = Math.min(span * aspect * (.84 + .29 * stream.loft), h * .16);
+        const drift = (text ? span * .12 : Math.min(margin * .19, span * .32)) * sway * (1 - rise);
         const landing = top + sky * mix(.43, .64, stream.lane);
-        const entrySide = side || (stream.lane < .5 ? -1 : 1);
-        const entry = (entrySide < 0 ? Math.PI : 0) + .22 * Math.sin(phase);
-        const angle = entry + .9 * merge + (vortexAngle - (stream.entryAngle ?? vortexAngle));
-        const xAtTop = lane + drift;
-        const radius = mix(Math.abs(xAtTop - eye.x), eye.radiusX * .08, merge);
-        const yAtTop = landing + 2 * Math.sin(time * 1.3 + phase) * rise;
-        const x = stream.joining ? mix(xAtTop, eye.x + radius * Math.cos(angle), merge) : xAtTop;
-        const y = mix(h + height * .60, yAtTop, rise)
-          + (stream.joining ? (eye.y + eye.radiusY * (1 - merge) * Math.sin(angle) - yAtTop) * merge
-            : (-height * 1.12 - yAtTop) * merge);
+        const x = lane + drift;
+        // Fade into the canopy on the same vertical path. The vortex still
+        // receives the vapor while the original plume fades in place.
+        const exit = stream.joining ? landing - height * .36 : -height * 1.12;
+        const y = mix(mix(h + height * .60, landing, rise), exit, merge);
         const clearance = Math.max(this.textLeft - x, x - this.textRight);
         const besideText = smooth((clearance + span * .28) / (span * .88));
         const inSky = 1 - smooth((y - top - sky * .62) / (sky * .40));
         const visibility = text ? .32 : mix(.26, 1, Math.max(inSky, besideText)) * (foreground ? 1 : .64);
         const fade = stream.joining ? 1 - smooth((pull - .38) / .62) : 1;
         const opacity = cloud * (.17 + stream.density * .48) * mix(.21, 1, rise) * visibility * fade;
-        this.risingCloud(ctx, stream, x, y, span, height, opacity, .065 * sway + (stream.joining ? entrySide * merge * .15 : 0));
+        this.risingCloud(ctx, stream, x, y, span, height, opacity, .065 * sway * (1 - rise));
       }
     }
 
@@ -668,7 +658,7 @@
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
         glow(ctx, eye.x, eye.y, radiusX * .55,
-          'rgba(255, 210, 140, ' + eye.strength * .43 + ')', radiusY / radiusX * .92);
+          'rgba(255, 210, 140, ' + eye.strength * .50 + ')', radiusY / radiusX * .92);
         ctx.restore();
       }
 
@@ -724,7 +714,7 @@
       ctx.restore();
     }
 
-    creatureClouds(pose, time) {
+    creatureClouds(pose, time, kind) {
       const { w, sky } = this;
       const intervals = Math.max(3, Math.ceil(w / (sky * 1.18)));
       const spacing = w / intervals;
@@ -737,7 +727,7 @@
           x, y: sky * (.68 + .14 * wave(time, .48, phase)),
           span: Math.max(spacing * 2.52, sky * 2.22),
           height: sky * (.53 + .13 * wave(time, .53, phase - .8)),
-          opacity: pose.visible * cover * (.60 - .24 * pose.opening * (1 - smooth(distance / .16))),
+          opacity: pose.visible * cover * (.60 - (kind === 'koi' ? .38 : .24) * pose.opening * (1 - smooth(distance / .20))),
           morph: .10 + .20 * (.5 + .5 * wave(time, .43, phase)),
           flip: i % 2 === 0
         };
@@ -800,6 +790,7 @@
       const { kind, progress } = flight;
       const art = creatureArt[kind];
       const dragon = kind === 'dragon';
+      const kun = kind === 'koi';
       const frames = dragon ? 100 : kind === 'phoenix' ? 97 : 60;
       // The dragon's head leaves the right edge halfway through the source.
       // Hold the rising profile longer, then let the neck glide into the veil.
@@ -859,7 +850,7 @@
       // The crane dips between wing beats. Keep the head inside the cloud gap.
       const dip = kind === 'crane' ? .14 * smooth((phase - .50) / .16) * smooth((.93 - phase) / .16) : 0;
       const anchorY = dragon ? .29 + .18 * smooth((phase - .38) / .42) : art.focus[1] + dip;
-      const x = w * pose.x, y = sky * ((dragon ? .50 : .43) + pose.arc);
+      const x = w * pose.x, y = sky * ((kun ? .47 : dragon ? .50 : .43) + pose.arc);
       if (this.peekLayer?.width !== w || this.peekLayer.height !== Math.ceil(sky * 1.26)) {
         this.peekLayer = surface(w, Math.ceil(sky * 1.26));
       }
@@ -867,6 +858,7 @@
       veil.clearRect(0, 0, w, this.peekLayer.height);
       veil.save();
       veil.translate(x, y);
+      if (pose.bank) veil.rotate(pose.bank);
       veil.scale(art.direction === pose.direction ? 1 : -1, 1);
       veil.drawImage(buffer, -width * anchorX, -rows * anchorY, width, rows);
       veil.restore();
@@ -875,8 +867,8 @@
       const gap = veil.createLinearGradient(0, 0, 0, sky * 1.24);
       gap.addColorStop(0, 'transparent');
       gap.addColorStop(.18, '#000');
-      gap.addColorStop(art.large ? .41 : .59, '#000');
-      gap.addColorStop(art.large ? .76 : 1, 'transparent');
+      gap.addColorStop(kun ? .57 : art.large ? .41 : .59, '#000');
+      gap.addColorStop(art.large && !kun ? .76 : 1, 'transparent');
       veil.fillStyle = gap;
       veil.fillRect(0, 0, w, this.peekLayer.height);
       if (eye?.strength > .005) {
@@ -971,7 +963,7 @@
         }
         if (pose) {
           this.creatureCloudBank(ctx, frame, coverage, false, pose);
-          const clouds = this.creatureClouds(pose, frame.time);
+          const clouds = this.creatureClouds(pose, frame.time, flight.kind);
           if (this.drawFlight(ctx, flight, pose, eye) === 'error') {
             this.animatedCreature(flight, pose, frame.time);
           }

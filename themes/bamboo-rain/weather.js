@@ -151,7 +151,7 @@
     mistInput = false;
     const limit = cloudLimit();
     if (moving) {
-      const delivered = scene.advanceMist(time, emitMist ? Math.max(.23, desired) : 0, level >= 2, vortex.angle);
+      const delivered = scene.advanceMist(time, emitMist ? Math.max(.23, desired) : 0, level >= 2);
       vortex.advance(dt, { level, limit, delivered, typing, rate: activity.rate });
     }
 

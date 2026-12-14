@@ -139,7 +139,9 @@ for (const kind of CREATURES) {
   }
 }
 assert.ok(creaturePose('dragon', .65, 1).x > .5);
-assert.ok(creaturePose('koi', .65, 1).x > .5);
+assert.ok(creaturePose('koi', .8, 1).x - creaturePose('koi', .2, 1).x > .60);
+assert.ok(Math.abs(creaturePose('koi', .2, 1).arc - creaturePose('koi', .7, 1).arc) > .10);
+assert.notEqual(creaturePose('koi', .2, 1).bank, creaturePose('koi', .5, 1).bank);
 assert.equal(creaturePose('phoenix', .5, 0).visible, 0);
 assert.equal(creaturePose('dragon', 1, 1).visible, 0);
 assert.ok(creaturePose('dragon', 0, 1).visible < .2);
@@ -250,9 +252,9 @@ function plumeSample(side, near, t, condensing = false) {
   mist.risingCloud = (_, profile, x, y, width, height, opacity) => {
     clouds.push({ x, y, width, height, opacity, profile });
   };
-  const frame = { time: t, cloud: 1, size: .45, vortexAngle: t * .2 };
-  if (t > 18.2) mist.advanceMist(18.2, 0, condensing, 3.64);
-  const delivered = mist.advanceMist(t, 0, condensing, frame.vortexAngle);
+  const frame = { time: t, cloud: 1 };
+  if (t > 18.2) mist.advanceMist(18.2, 0, condensing);
+  const delivered = mist.advanceMist(t, 0, condensing);
   mist.incomingClouds(ctx, frame, false);
   mist.incomingClouds(ctx, frame, true);
   assert.equal(clouds.length, 1);
@@ -273,8 +275,8 @@ for (const side of [-1, 1]) {
   assert.ok(text.opacity < far.opacity);
   const atCanopy = plumeSample(side, true, 16.5, true);
   const merging = plumeSample(side, true, 22, true);
-  const center = (mist.frameLeft + mist.frameRight) / 2;
-  assert.ok(Math.abs(merging.x - center) < Math.abs(atCanopy.x - center));
+  assert.equal(merging.x, atCanopy.x, 'Clouds hold their lane when they reach the top');
+  assert.ok(merging.y <= atCanopy.y);
   assert.ok(merging.opacity < atCanopy.opacity);
   assert.ok(merging.delivered > 0);
 }
