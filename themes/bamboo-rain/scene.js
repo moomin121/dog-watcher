@@ -615,7 +615,7 @@
 
     vortexLight(size, sunny, time, coverage, pose) {
       const eye = this.vortexGeometry(size);
-      const breath = .94 + .06 * Math.sin(TAU * time / 10);
+      const breath = .97 + .03 * Math.sin(TAU * time / 14);
       const shadow = pose ? .23 * pose.visible * (1 - smooth(Math.abs(pose.x - eye.x / this.w) / .26)) : 0;
       // The editor can scroll up into the lit sky. Keep more contrast there.
       const overlap = 1 - smooth(((this.textTop ?? Infinity) - eye.y) / Math.max(eye.radiusY, 1));
@@ -657,24 +657,16 @@
       if (eye.strength > .005) {
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
-        glow(ctx, eye.x, eye.y, radiusX * .55,
-          'rgba(255, 210, 140, ' + eye.strength * .50 + ')', radiusY / radiusX * .92);
+        const aspect = radiusY / radiusX;
+        glow(ctx, eye.x, eye.y, radiusX * .43,
+          'rgba(255, 217, 156, ' + eye.strength * .55 + ')', aspect);
+        glow(ctx, eye.x, eye.y, radiusX * .18,
+          'rgba(255, 246, 215, ' + eye.strength * .65 + ')', aspect * 1.05);
         ctx.restore();
       }
 
-      // The near rim overlaps the distant rim throughout the rotation.
+      // The near rim can cover the light as it passes in front of the eye.
       for (const lobe of lobes) if (lobe.depth >= 0) paintLobe(lobe);
-      if (eye.strength > .005) {
-        // A little forward scattering softens the front edge of the cloud eye.
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
-        const aspect = eye.radiusY / eye.radiusX;
-        glow(ctx, eye.x, eye.y, eye.radiusX * .37,
-          'rgba(255, 195, 102, ' + eye.strength * .40 + ')', aspect * 1.27);
-        glow(ctx, eye.x, eye.y, eye.radiusX * .145,
-          'rgba(255, 249, 214, ' + eye.strength * .75 + ')', aspect * 1.05);
-        ctx.restore();
-      }
     }
 
     lightning(ctx, strike, time, cloud) {
