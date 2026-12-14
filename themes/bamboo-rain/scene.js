@@ -325,33 +325,45 @@
         }, { once: true });
         image.src = 'assets/' + filename;
       }
-      const profiles = Scene.mistStreams();
-      // One extra side plume for each group of two sides and one center plume.
-      this.streams = profiles.flatMap((profile, i) => i % 3 === 1
-        ? [profile, { ...profiles[(i + 8) % profiles.length], side: profiles[i - 1].side }]
-        : [profile]);
       this.resetMist();
     }
 
-    static mistStreams() {
-      const wind = random(73691);
-      // Each group contains all five shapes, shifting which ones pass
-      // behind the text and which ones cross the nearer side lanes.
-      const shapes = [2, 4, 0, 1, 3, 1, 4, 3, 0, 2, 3, 0, 4, 1, 2];
-      return shapes.map((shape, i) => {
-        const text = i % 3 === 2;
-        const near = !text && (i % 6 === 0 || i % 6 === 3);
-        return {
-          shape, near, side: text ? 0 : (i % 2 ? 1 : -1),
+    static *mistStreams(seed = 73691) {
+      const wind = random(seed);
+      const lanes = Array.from({ length: 3 }, () => ({ shapes: [], lastShape: -1, band: 1, near: false, count: 0 }));
+      let previousSideShape = -1;
+      let side = wind() < .5 ? -1 : 1;
+      for (let index = 0; ; index++) {
+        const text = index % 4 === 3;
+        const state = lanes[text ? 1 : side + 1];
+        const { shapes } = state;
+        if (!shapes.length) shapes.push(0, 1, 2, 3, 4);
+        const different = shapes.filter(shape => shape !== state.lastShape && (text || shape !== previousSideShape));
+        const choices = different.length ? different : shapes;
+        const shape = choices[Math.floor(wind() * choices.length)];
+        shapes.splice(shapes.indexOf(shape), 1);
+        state.lastShape = shape;
+        if (!text) previousSideShape = shape;
+
+        // Each side gets both depths and evenly spaced lanes, with jitter inside each lane.
+        const near = !text && (state.count % 2 === 0 ? wind() < .5 : !state.near);
+        state.count++;
+        state.near = near;
+        state.band = (state.band + 1 + Math.floor(wind() * 2)) % 3;
+        const size = wind();
+        yield {
+          shape, near, side: text ? 0 : side,
           flip: wind() < .5,
           duration: near ? mix(18, 22, wind()) : mix(22, 26, wind()),
           phase: wind() * TAU,
-          lane: wind(),
-          span: text ? mix(.103, .140, wind()) : near ? mix(.071, .094, wind()) : mix(.049, .068, wind()),
-          loft: mix(.50, .92, wind()),
-          density: mix(.18, .35, wind())
+          lane: text ? wind() : (state.band + mix(.12, .88, wind())) / 3,
+          span: text ? mix(.103, .140, size) : near ? mix(.055, .104, size) : mix(.046, .086, size),
+          loft: mix(.46, .98, wind()),
+          density: mix(.18, .35, wind()),
+          interval: mix(.92, 1.08, wind())
         };
-      });
+        if (!text) side = -side;
+      }
     }
 
     clear() {
@@ -477,15 +489,15 @@
 
     resetMist() {
       this.mist = [];
-      this.mistIndex = 0;
+      this.mistSequence = Scene.mistStreams(Math.floor(Math.random() * 4294967296));
       this.nextMistAt = -Infinity;
     }
 
     advanceMist(time, activity, condensing = false) {
       if (activity && time >= this.nextMistAt) {
-        const stream = this.streams[this.mistIndex++ % this.streams.length];
+        const stream = this.mistSequence.next().value;
         this.mist.push({ ...stream, born: time, delivered: 0 });
-        this.nextMistAt = time + mix(3.0, 1.8, activity) * .75;
+        this.nextMistAt = time + mix(3.0, 1.8, activity) * .75 * stream.interval;
       }
 
       let arriving = 0;
@@ -543,9 +555,11 @@
         const extent = Math.min(w * stream.span * (text ? 1.08 : 1.20), text ? 182 : 150);
         const sideRoom = text ? 0 : smooth(margin / extent);
         const sideScale = text ? 1 : mix(1.06, 1.19, sideRoom);
-        const span = extent * sideScale * mix(.56, 1, rise);
+        const matureSpan = extent * sideScale;
+        const span = matureSpan * mix(.56, 1, rise);
         const loft = aspect * (.84 + .29 * stream.loft) * (1 + .14 * sideRoom);
-        const height = Math.min(span * loft, h * (text ? .16 : mix(.17, .20, sideRoom)));
+        const heightLimit = h * (text ? .16 : mix(.17, .20, sideRoom));
+        const height = Math.min(span * loft, heightLimit);
         const drift = (text ? span * .12 : Math.min(margin * .19, span * .32)) * sway * (1 - rise);
         const landing = top + sky * mix(.43, .64, stream.lane);
         const x = lane + drift;
@@ -559,9 +573,13 @@
         // Give clouds more body beside the editor, where they can stay clear of the text.
         const clearSky = Math.max(inSky, besideText);
         const sideOpacity = 1 + clearSky * mix(.26, .78, sideRoom);
-        const visibility = text ? .32 : mix(.26, 1, clearSky) * sideOpacity * (foreground ? 1 : .64);
+        const visibility = text ? .32 : mix(.26, 1, clearSky) * sideOpacity;
+        // Set transparency from the grown silhouette so wide and tall clouds both stay airy.
+        const silhouette = Math.sqrt(matureSpan * Math.min(matureSpan * loft, heightLimit)) / w;
+        const sizeOpacity = mix(1.28, .49, smooth((silhouette - .049) / .084));
+        const density = text ? .17 + stream.density * .48 : .24 * sizeOpacity;
         const fade = stream.joining ? 1 - smooth((pull - .38) / .62) : 1;
-        const opacity = cloud * (.17 + stream.density * .48) * mix(.21, 1, rise) * visibility * fade;
+        const opacity = cloud * density * mix(.21, 1, rise) * visibility * fade;
         this.risingCloud(ctx, stream, x, y, span, height, opacity, .065 * sway * (1 - rise));
       }
     }

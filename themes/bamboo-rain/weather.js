@@ -390,7 +390,7 @@
   $('startPreview').addEventListener('click', () => {
     beforePreview ??= {
       vortex, cloud,
-      mistState: { mist: scene.mist, mistIndex: scene.mistIndex, nextMistAt: scene.nextMistAt, time }
+      mistState: { mist: scene.mist, mistSequence: scene.mistSequence, nextMistAt: scene.nextMistAt, time }
     };
     preview = Number($('previewStage').value);
     previewStarted = time;

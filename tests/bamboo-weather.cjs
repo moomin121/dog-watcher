@@ -215,15 +215,28 @@ delete global.document;
 require('../themes/bamboo-rain/scene.js');
 const mist = Object.create(window.BambooScene.prototype);
 // Read the actual depth profiles without loading browser assets.
-const streams = window.BambooScene.mistStreams();
+const sequence = window.BambooScene.mistStreams();
+const streams = Array.from({ length: 120 }, () => sequence.next().value);
 const nearClouds = streams.filter(s => s.near);
 const farClouds = streams.filter(s => !s.near && s.side !== 0);
 assert.ok(nearClouds.every(s => s.duration >= 18 && s.duration <= 22));
 assert.ok(farClouds.every(s => s.duration >= 22 && s.duration <= 26));
-assert.ok(Math.min(...nearClouds.map(s => s.span)) > Math.max(...farClouds.map(s => s.span)));
-Object.assign(mist, { w: 1280, h: 820, sky: 136, top: 88, frameLeft: 220, frameRight: 1120, textLeft: 430, textRight: 910,
-  streams: [{ ...farClouds[0], duration: 20 }] });
+assert.equal(streams.filter(s => s.side === 0).length, 30);
+const sideClouds = streams.filter(s => s.side !== 0);
+assert.ok(sideClouds.slice(1).every((s, i) => s.side !== sideClouds[i].side));
+for (const side of [-1, 1]) {
+  const bank = sideClouds.filter(s => s.side === side);
+  assert.equal(bank.length, 45);
+  for (let i = 0; i < bank.length; i += 5) {
+    assert.equal(new Set(bank.slice(i, i + 5).map(s => s.shape)).size, 5);
+  }
+  assert.ok(bank.slice(1).every((s, i) =>
+    s.shape !== bank[i].shape && Math.floor(s.lane * 3) !== Math.floor(bank[i].lane * 3)));
+  assert.ok(Math.max(...bank.map(s => s.span)) > Math.min(...bank.map(s => s.span)) * 1.45);
+}
+Object.assign(mist, { w: 1280, h: 820, sky: 136, top: 88, frameLeft: 220, frameRight: 1120, textLeft: 430, textRight: 910 });
 mist.resetMist();
+mist.mistSequence = [{ ...farClouds[0], duration: 20 }].values();
 const positions = [];
 const ctx = {};
 let arrivals = 0;
@@ -237,16 +250,11 @@ assert.ok(positions[0].y >= mist.h);
 assert.ok(positions[6].y < positions[0].y);
 assert.ok(Math.abs(positions[64].y - positions[66].y) < 5, 'Cloud pauses at the canopy');
 assert.ok(positions.at(-1).y + positions.at(-1).height / 2 < 3);
-assert.equal(mist.mistIndex, 1);
 assert.equal(arrivals, 0, 'Vapour that leaves the screen does not feed the vortex');
 assert.equal(mist.mist.length, 0);
 
-// Each plume draws once, in the appropriate depth pass, using a unique texture in its group.
-for (let i = 0; i < streams.length; i += 5) {
-  assert.deepEqual([...new Set(streams.slice(i, i + 5).map(s => s.shape))].sort(), [0, 1, 2, 3, 4]);
-}
-function plumeSample(side, near, t, condensing = false) {
-  const stream = streams.find(s => s.side === side && s.near === near);
+// Each plume draws once in its depth pass.
+function plumeSample(stream, t, condensing = false) {
   mist.mist = [{ ...stream, duration: 20, born: 0, delivered: 0 }];
   const clouds = [];
   mist.risingCloud = (_, profile, x, y, width, height, opacity) => {
@@ -261,20 +269,24 @@ function plumeSample(side, near, t, condensing = false) {
   return { ...clouds[0], delivered };
 }
 for (const side of [-1, 1]) {
-  const start = plumeSample(side, true, 0);
-  const rising = plumeSample(side, true, 10);
-  const far = plumeSample(side, false, 10);
-  const text = plumeSample(0, false, 10);
-  for (const sample of [start, rising, far, plumeSample(side, true, 19.75)]) {
+  const profile = { ...nearClouds.find(s => s.side === side), lane: .28, shape: 1 };
+  const start = plumeSample(profile, 0);
+  const rising = plumeSample(profile, 10);
+  const text = plumeSample(streams.find(s => s.side === 0), 10);
+  for (const sample of [start, rising, plumeSample(profile, 19.75)]) {
     assert.ok(side < 0 ? sample.x < mist.textLeft : sample.x > mist.textRight);
   }
   assert.ok(rising.opacity > start.opacity);
-  assert.ok(rising.width >= start.width * 1.35 && rising.width < 150);
-  assert.ok(rising.width > far.width && rising.opacity > far.opacity);
+  assert.ok(rising.width >= start.width * 1.35 && rising.width < 170);
   assert.ok(text.x > mist.textLeft && text.x < mist.textRight);
-  assert.ok(text.opacity < far.opacity);
-  const atCanopy = plumeSample(side, true, 16.5, true);
-  const merging = plumeSample(side, true, 22, true);
+  assert.ok(text.opacity < rising.opacity);
+  const small = plumeSample({ ...profile, span: .055 }, 16.5);
+  const large = plumeSample({ ...profile, span: .102 }, 16.5);
+  const tall = plumeSample({ ...profile, span: .102, shape: 4 }, 16.5);
+  assert.ok(large.width > small.width && large.opacity < small.opacity);
+  assert.ok(tall.height > large.height && tall.opacity < large.opacity);
+  const atCanopy = plumeSample(profile, 16.5, true);
+  const merging = plumeSample(profile, 22, true);
   assert.equal(merging.x, atCanopy.x, 'Clouds hold their lane when they reach the top');
   assert.ok(merging.y <= atCanopy.y);
   assert.ok(merging.opacity < atCanopy.opacity);
