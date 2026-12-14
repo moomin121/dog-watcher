@@ -53,16 +53,21 @@
       float footprint = 1.0 - smoothstep(outerRadius * 0.72, outerRadius,
         abs(relativeX) + (detail - 0.5) * min(0.08, outerRadius * 0.25));
       density *= footprint;
-      // Displaced density makes the opening's contour belong to the cloud itself.
-      float slit = length(vec2((p.x - uOpening.x) / mix(0.12, 0.28, uOpening.y),
-        (p.y - (0.43 + p.z * 0.07)) / 0.24 + (detail - 0.5) * 0.94));
-      density *= 1.0 - uOpening.y * 0.93 * (1.0 - smoothstep(0.14, 1.30, slit)) * mix(0.45, 1.0, nearBank);
-      // A nearer lobe crosses the animal's trailing body as the cloud opens.
-      float veilX = uOpening.x + uOpening.w * 0.136;
-      float veil = length(vec2((p.x - veilX) / 0.25,
-        (p.y - 0.68) / 0.22 + (detail - 0.5) * 0.72));
-      density += uOpening.y * nearBank * cap * (1.0 - smoothstep(0.35, 1.16, veil))
-        * smoothstep(0.23, 0.71, body) * 1.45;
+      if (uOpening.z > 0.001) {
+        // Displaced density makes the opening's contour belong to the cloud itself.
+        float openingPerspective = 1.0 - p.z * 0.16;
+        vec2 openingCenter = vec2(uShape.y, -p.z * 0.10)
+          + vec2(uOpening.x - uShape.y, uOpening.y) * openingPerspective;
+        float slitWidth = mix(0.28, 0.22, smoothstep(2.0, 3.4, uShape.x));
+        float slit = length((p.xy - openingCenter) / vec2(mix(0.10, slitWidth, uOpening.z), 0.20)
+          + vec2(0.0, (detail - 0.5) * 0.94));
+        density *= 1.0 - uOpening.z * 0.92 * (1.0 - smoothstep(0.12, 1.14, slit));
+        // A nearer lobe crosses the animal's trailing body as the cloud opens.
+        vec2 veilCenter = openingCenter + vec2(uOpening.w * 0.16, 0.32);
+        float veil = length((p.xy - veilCenter) / vec2(0.21, 0.22) + vec2(0.0, (detail - 0.5) * 0.72));
+        density += uOpening.z * nearBank * cap * (1.0 - smoothstep(0.35, 1.16, veil))
+          * smoothstep(0.23, 0.71, body) * 1.45;
+      }
       float eye = length(vec2(relativeX * 6.6, p.z + (shape - 0.49) * 0.7));
       float aboveEye = smoothstep(0.10, 0.42, p.y);
       density *= 1.0 - 0.53 * aboveEye * (1.0 - smoothstep(0.23, 1.08, eye));
@@ -132,9 +137,9 @@
         // Lift the colored highlights along thin cloud edges without filling the shadows.
         float rimLight = uLight.w * cloudLight * outerColor * hueReach * litEdge * litEdge;
         base += (spectrum - 0.44) * rimLight * 0.85;
-        vec2 openingOffset = (p.xy - vec2(uOpening.x, uLight.x)) * vec2(5.0, 3.6);
+        vec2 openingOffset = (p.xy - uOpening.xy) * vec2(5.0, 3.6);
         float openingLight = exp(-dot(openingOffset, openingOffset));
-        base += vec3(0.15, 0.095, 0.05) * openingLight * uOpening.z * litEdge;
+        base += vec3(0.15, 0.095, 0.05) * openingLight * uOpening.z * uWeather.z * litEdge;
         vec3 fromFlash = (p - uFlash.xyz) * vec3(5.3, 3.6, 1.35);
         base += vec3(0.50, 0.61, 0.70) * exp(-dot(fromFlash, fromFlash)) * uFlash.w
           * (0.45 + daylight * 0.55);
