@@ -172,6 +172,24 @@
 }
 .gift-close:hover, .gift-close:focus-visible { border-color: #c59d5d; outline-offset: 2px; }
 .gift-greeting { padding: 3px 18px clamp(22px, 3vw, 36px); text-align: center; border-bottom: 1px solid #c59d5d3d; }
+/* 桌面端将问候语与宝物说明合并到右栏；左栏完整留给宝物展示。 */
+@media (min-width: 681px) {
+  .gift-letter { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(360px, .95fr); grid-template-rows: auto auto 1fr; column-gap: clamp(24px, 4vw, 56px); align-items: stretch; }
+  .gift-greeting { grid-column: 2; grid-row: 1; text-align: left; padding: 8px 0 22px; }
+  .gift-greeting h2 { text-align: left; }
+  .gift-greeting p { margin: 0; max-width: 100%; text-align: left; }
+  .gift-reveal { display: contents; }
+  .gift-figure, .gift-note { position: relative; }
+  .gift-figure { grid-column: 1; grid-row: 1 / span 3; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .gift-figure .gift-portrait { flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 0; }
+  .gift-figure img, .gift-figure[data-render] img { width: 100%; height: 100%; max-height: 64vh; object-fit: contain; }
+  .gift-figure figcaption { display: contents; text-align: left; }
+  .gift-figure[data-render] .gift-portrait { width: 100%; height: min(64vh, 560px); flex: none; }
+  .gift-figure[data-render] img { width: 100%; height: 100%; max-height: none; }
+  .gift-figure h3 { grid-column: 2; grid-row: 2; align-self: end; margin: 0 0 6px; text-align: left; font-size: clamp(24px, 2.3vw, 32px); }
+  .gift-figure span { grid-column: 2; grid-row: 2; align-self: end; justify-self: end; margin-bottom: 10px; font-size: 16px; }
+  .gift-note { grid-column: 2; grid-row: 3; align-self: start; width: 100%; margin: 8px 0 0; padding: clamp(24px, 3vw, 38px) clamp(22px, 3vw, 38px); font-size: clamp(21px, 2.1vw, 28px); line-height: 1.55; transform: rotate(-1deg); }
+}
 .gift-greeting h2 {
   margin: 0 0 12px;
   color: #f0c586;
@@ -281,6 +299,7 @@
   .gift-figure img { width: min(82vw, 390px); }
   .gift-figure h3 { margin-top: 4px; }
   .gift-note { width: min(100%, 480px); margin: 0 auto 8px; padding: 18px 17px; font-size: clamp(19px, 5vw, 23px); transform: rotate(-1deg); }
+  .gift-greeting h2 { text-align: center; }
 }
 @media (max-width: 380px) {
   .gift-dialog { width: calc(100% - 12px); max-height: calc(100dvh - 12px); }
@@ -291,4 +310,8 @@
 @media (prefers-reduced-motion: reduce) {
   .christmas-moon-aura::before { animation: none; }
   .gift-snow, .gift-figure[data-render] i { display: none; }
+}
+/* 放在基础 .gift-reveal 声明之后，确保桌面端确实打散包装层参与右左分栏。 */
+@media (min-width: 681px) {
+  .gift-reveal { display: contents; }
 }
