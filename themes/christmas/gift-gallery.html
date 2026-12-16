@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#141e2a">
+  <title>圣诞礼物图鉴</title>
+  <link rel="stylesheet" href="reward.css?v=4">
+  <link rel="stylesheet" href="gift-gallery.css?v=1">
+  <script src="reward-catalog.js?v=1" defer></script>
+  <script src="original-gifts.js?v=2" defer></script>
+  <script src="gift-gallery.js?v=1" defer></script>
+</head>
+<body class="gift-gallery-page">
+  <main>
+    <header class="gallery-header">
+      <a class="gallery-back" href="index.html">← 返回写作页</a>
+      <h1>圣诞礼物图鉴</h1>
+      <div class="gallery-toolbar">
+        <p id="galleryCount"></p>
+        <button id="galleryBackdrop" type="button" aria-pressed="false">深色底预览</button>
+      </div>
+    </header>
+    <ul id="galleryGrid" class="gallery-grid"></ul>
+  </main>
+  <dialog id="galleryLetter" class="gift-dialog" aria-labelledby="galleryLetterTitle">
+    <article class="gift-letter">
+      <button id="galleryClose" class="gift-close" type="button" aria-label="关闭信纸" autofocus>×</button>
+      <header class="gift-greeting">
+        <h2 id="galleryLetterTitle">圣诞来信</h2>
+        <p id="galleryBlessing"></p>
+      </header>
+      <div class="gift-reveal">
+        <figure class="gift-figure" data-render="original">
+          <div class="gift-portrait"><img id="galleryGiftArt" alt=""></div>
+          <figcaption><h3 id="galleryGiftName"></h3></figcaption>
+        </figure>
+        <p id="galleryGiftNote" class="gift-note"></p>
+      </div>
+    </article>
+  </dialog>
+</body>
+</html>
