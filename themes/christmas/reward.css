@@ -135,13 +135,13 @@
 .reward-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .gift-dialog {
-  width: min(544px, calc(100% - 28px));
-  max-height: calc(100dvh - 28px);
+  width: min(980px, calc(100% - 40px));
+  max-height: calc(100dvh - 40px);
   margin: auto;
   padding: 0;
   overflow: auto;
   border: 1px solid #c99c64;
-  border-radius: 8px;
+  border-radius: 12px;
   background: #141f33;
   color: #f2e3c8;
   box-shadow: 0 25px 90px #030711cc, 0 0 46px #f1b9742b;
@@ -152,8 +152,8 @@
 }
 .gift-letter {
   position: relative;
-  margin: 8px;
-  padding: 16px clamp(12px, 4vw, 36px) 26px;
+  margin: 10px;
+  padding: clamp(22px, 3.2vw, 42px) clamp(20px, 5vw, 64px) clamp(28px, 4vw, 52px);
   border: 1px solid #c59d5d45;
   background: radial-gradient(ellipse at 24% 12%, #33466b, transparent 72%), linear-gradient(130deg, #1b2943, #0e1728);
 }
@@ -171,32 +171,44 @@
   cursor: pointer;
 }
 .gift-close:hover, .gift-close:focus-visible { border-color: #c59d5d; outline-offset: 2px; }
-.gift-greeting { padding: 3px 18px 16px; text-align: center; border-bottom: 1px solid #c59d5d3d; }
+.gift-greeting { padding: 3px 18px clamp(22px, 3vw, 36px); text-align: center; border-bottom: 1px solid #c59d5d3d; }
 .gift-greeting h2 {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   color: #f0c586;
-  font: 400 28px/1.25 'Christmas Hand', 'Kaiti SC', KaiTi, STKaiti, serif;
+  font: 400 clamp(30px, 4vw, 40px)/1.25 'Christmas Hand', 'Kaiti SC', KaiTi, STKaiti, serif;
   letter-spacing: .12em;
 }
 .gift-greeting p {
-  margin: 0;
+  max-width: 760px;
+  margin: 0 auto;
   color: #f4e6c8;
-  font: 400 clamp(20px, 4.8vw, 26px)/1.42 'Christmas Hand', 'Kaiti SC', KaiTi, STKaiti, serif;
+  font: 400 clamp(24px, 3.4vw, 36px)/1.42 'Christmas Hand', 'Kaiti SC', KaiTi, STKaiti, serif;
   text-wrap: balance;
 }
 .gift-reveal {
   display: grid;
-  grid-template-columns: minmax(110px, .75fr) 1fr;
+  grid-template-columns: minmax(300px, 1.2fr) minmax(250px, .8fr);
   align-items: center;
-  gap: clamp(13px, 4vw, 26px);
-  padding-top: 14px;
+  gap: clamp(28px, 5vw, 64px);
+  padding-top: clamp(24px, 3.2vw, 40px);
 }
 .gift-figure { margin: 0; text-align: center; }
-.gift-figure img { display: block; width: min(100%, 178px); aspect-ratio: 1; margin: auto; }
-.gift-figure h3 { margin: 3px 0 4px; color: #f6dfb4; font: 600 16px/1.35 'Songti SC', SimSun, serif; }
-.gift-figure span { font-size: 12px; color: #bfa98a; }
+.gift-figure img { display: block; width: min(100%, 440px); aspect-ratio: 1; margin: auto; }
+.gift-figure h3 { font-size: clamp(22px, 2.5vw, 30px); }
+.gift-figure span { font-size: 15px; }
+.gift-figure h3 { margin: 10px 0 4px; color: #f6dfb4; font: 600 clamp(22px, 2.5vw, 30px)/1.35 'Songti SC', SimSun, serif; }
+.gift-figure span { font-size: 15px; color: #bfa98a; }
 /* 礼物投影：脚下一团贴地的椭圆暗影，配合图片自身的下沉投影 */
 .gift-portrait { position: relative; isolation: isolate; }
+.gift-portrait::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 8% 12% 12%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #d8b87524 0%, #92b8ef0c 48%, transparent 74%);
+  filter: blur(10px);
+}
 .gift-portrait::after {
   content: '';
   position: absolute;
@@ -261,11 +273,20 @@
   .christmas-delivery { bottom: calc(max(44px, env(safe-area-inset-bottom)) + 4px); }
   .has-christmas-gift .stats { right: 16px; bottom: calc(max(44px, env(safe-area-inset-bottom)) + 84px); }
 }
-@media (max-width: 550px) {
-  .gift-letter { padding-bottom: 14px; }
-  .gift-greeting { padding-bottom: 11px; }
-  .gift-reveal { align-items: start; }
-  .gift-note { font-size: 18px; padding: 12px 9px; }
+@media (max-width: 680px) {
+  .gift-dialog { width: calc(100% - 20px); max-height: calc(100dvh - 20px); }
+  .gift-letter { margin: 6px; padding: 24px 16px 26px; }
+  .gift-greeting { padding: 4px 10px 20px; }
+  .gift-reveal { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 22px; }
+  .gift-figure img { width: min(82vw, 390px); }
+  .gift-figure h3 { margin-top: 4px; }
+  .gift-note { width: min(100%, 480px); margin: 0 auto 8px; padding: 18px 17px; font-size: clamp(19px, 5vw, 23px); transform: rotate(-1deg); }
+}
+@media (max-width: 380px) {
+  .gift-dialog { width: calc(100% - 12px); max-height: calc(100dvh - 12px); }
+  .gift-letter { margin: 4px; padding-inline: 11px; }
+  .gift-figure img { width: min(80vw, 320px); }
+  .gift-note { padding: 14px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .christmas-moon-aura::before { animation: none; }
