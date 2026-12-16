@@ -9,10 +9,12 @@
   const backdrop = byId('galleryBackdrop');
 
   byId('galleryCount').textContent = `已收录 ${items.length} / ${targetCount} 件`;
+  // 默认是透明卡片配深色页面；按钮临时切换到信纸色，方便对照拆礼物信纸上的样子。
+  backdrop.textContent = '信纸色预览';
   backdrop.addEventListener('click', () => {
-    const dark = document.body.classList.toggle('on-night');
-    backdrop.setAttribute('aria-pressed', String(dark));
-    backdrop.textContent = dark ? '信纸色预览' : '深色底预览';
+    const paper = document.body.classList.toggle('on-paper');
+    backdrop.setAttribute('aria-pressed', String(paper));
+    backdrop.textContent = paper ? '深色底预览' : '信纸色预览';
   });
 
   function openLetter(item) {

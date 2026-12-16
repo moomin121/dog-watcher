@@ -54,13 +54,13 @@ body {
   justify-items: center;
   width: 100%;
   padding: 12px 10px;
-  color: #563820;
-  background: #f2e4c7;
-  border: 1px solid #b58c53;
-  border-radius: 8px;
+  color: #f2e3c8;
+  background: transparent; /* 卡片不铺纸色，礼物直接摆在深色页面上 */
+  border: 1px solid #c59d5d38;
+  border-radius: 10px;
   cursor: pointer;
 }
-.gallery-grid button:hover { box-shadow: 0 0 0 2px #efc983; }
+.gallery-grid button:hover { background: #ffffff0a; box-shadow: 0 0 0 1px #efc983; }
 .gallery-grid button:focus-visible, .gallery-toolbar button:focus-visible {
   outline: 2px solid #ffe2a9;
   outline-offset: 3px;
@@ -74,7 +74,13 @@ body {
 }
 .gallery-card-name { font: 400 clamp(16px, 2.2vw, 21px)/1.48 'Christmas Hand', 'Kaiti SC', KaiTi, serif; }
 .gallery-card-number { position: absolute; top: 8px; left: 11px; font-size: 11px; opacity: .74; }
-.on-night .gallery-grid button { background: #0b1420; color: #f4dfb9; }
+.on-paper { background: #f2e4c7; color: #563820; }
+.on-paper .gallery-header, .on-paper .gallery-header h1 { border-color: #b58c53; color: #563820; }
+.on-paper .gallery-back, .on-paper .gallery-toolbar p { color: #7a5a34; }
+.on-paper .gallery-toolbar button { color: #563820; background: #e6d4ae; border-color: #b58c53; }
+.on-paper .gallery-grid button { background: #fbf3df; color: #563820; border-color: #b58c53; }
+.on-paper .gallery-grid button:hover { background: #fff8e8; box-shadow: 0 0 0 1px #b58c53; }
+.on-paper .gallery-grid button:focus-visible, .on-paper .gallery-toolbar button:focus-visible { outline-color: #8a6430; }
 @media (max-width: 420px) {
   .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .gallery-grid button { padding-inline: 6px; }
