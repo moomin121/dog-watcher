@@ -172,23 +172,6 @@
 }
 .gift-close:hover, .gift-close:focus-visible { border-color: #c59d5d; outline-offset: 2px; }
 .gift-greeting { padding: 3px 18px clamp(22px, 3vw, 36px); text-align: center; border-bottom: 1px solid #c59d5d3d; }
-/* 桌面端将问候语与宝物说明合并到右栏；左栏完整留给宝物展示。 */
-@media (min-width: 681px) {
-  .gift-letter { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(360px, .95fr); grid-template-rows: auto auto 1fr; column-gap: clamp(24px, 4vw, 56px); align-items: stretch; }
-  .gift-greeting { grid-column: 2; grid-row: 1; text-align: left; padding: 8px 0 22px; }
-  .gift-greeting h2 { text-align: left; }
-  .gift-greeting p { margin: 0; max-width: 100%; text-align: left; }
-  .gift-reveal { display: contents; }
-  .gift-figure, .gift-note { position: relative; }
-  .gift-figure { grid-column: 1; grid-row: 1 / span 3; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-  .gift-figure .gift-portrait { flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 0; }
-  .gift-figure img, .gift-figure[data-render] img { width: 100%; height: 100%; max-height: 64vh; object-fit: contain; }
-  .gift-figure figcaption { display: contents; text-align: left; }
-  .gift-figure[data-render] .gift-portrait { width: 100%; height: min(64vh, 560px); flex: none; }
-  .gift-figure[data-render] img { width: 100%; height: 100%; max-height: none; }
-  .gift-figure h3 { grid-column: 2; grid-row: 2; align-self: end; margin: 0 0 6px; text-align: left; font-size: clamp(24px, 2.3vw, 32px); }
-  .gift-figure span { grid-column: 2; grid-row: 2; align-self: end; justify-self: end; margin-bottom: 10px; font-size: 16px; }
-  .gift-note { grid-column: 2; grid-row: 3; align-self: start; width: 100%; margin: 8px 0 0; padding: clamp(24px, 3vw, 38px) clamp(22px, 3vw, 38px); font-size: clamp(21px, 2.1vw, 28px); line-height: 1.55; transform: rotate(-1deg); }
 }
 .gift-greeting h2 {
   margin: 0 0 12px;
@@ -311,7 +294,19 @@
   .christmas-moon-aura::before { animation: none; }
   .gift-snow, .gift-figure[data-render] i { display: none; }
 }
-/* 放在基础 .gift-reveal 声明之后，确保桌面端确实打散包装层参与右左分栏。 */
+
+/* —— 电脑端：宝物独占左栏并垂直居中；祝福、名称、介绍整体在右栏垂直居中 ——
+   放在全部基础规则之后，保证这里的声明优先。
+   网格上下各留一行等高的弹性空行，右侧三行文字因此作为一个整体与左侧宝物中线对齐。 */
 @media (min-width: 681px) {
-  .gift-reveal { display: contents; }
+  .gift-letter { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(360px, .95fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: clamp(28px, 4vw, 56px); }
+  .gift-reveal, .gift-figure, .gift-figure figcaption { display: contents; }
+  .gift-figure .gift-portrait { grid-column: 1; grid-row: 1 / span 5; align-self: center; width: 100%; height: min(66vh, 580px); }
+  .gift-figure img { width: 100%; height: 100%; margin: 0; object-fit: contain; }
+  .gift-greeting { grid-column: 2; grid-row: 2; padding: 0 0 26px; text-align: left; border-bottom: 0; }
+  .gift-greeting h2 { margin: 0 0 14px; text-align: left; }
+  .gift-greeting p { margin: 0; max-width: none; text-align: left; }
+  .gift-figure h3 { grid-column: 2; grid-row: 3; align-self: end; margin: 0 0 12px; text-align: left; font-size: clamp(24px, 2.3vw, 32px); }
+  .gift-figure span { grid-column: 2; grid-row: 3; align-self: end; justify-self: end; margin-bottom: 14px; font-size: 16px; }
+  .gift-note { grid-column: 2; grid-row: 4; margin: 0; padding: clamp(24px, 3vw, 38px); font-size: clamp(21px, 2.1vw, 28px); line-height: 1.55; transform: rotate(-1deg); }
 }
