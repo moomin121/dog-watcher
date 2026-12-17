@@ -195,10 +195,11 @@
 }
 .gift-figure { margin: 0; text-align: center; }
 .gift-figure img { display: block; width: min(100%, 440px); aspect-ratio: 1; margin: auto; }
-.gift-figure h3 { font-size: clamp(22px, 2.5vw, 30px); }
-.gift-figure span { font-size: 15px; }
-.gift-figure h3 { margin: 10px 0 4px; color: #f6dfb4; font: 600 clamp(22px, 2.5vw, 30px)/1.35 'Songti SC', SimSun, serif; }
-.gift-figure span { font-size: 15px; color: #bfa98a; }
+/* 礼物名称写在介绍卡片的开头，名称与介绍同属一张卡片 */
+.gift-note h3 { margin: 0 0 8px; text-align: center; color: #f6dfb4; font: 600 clamp(22px, 2.5vw, 30px)/1.35 'Songti SC', SimSun, serif; letter-spacing: .08em; }
+.gift-note span { display: block; text-align: center; margin: -5px 0 10px; color: #bfa98a; font: 15px/1.4 'Songti SC', SimSun, serif; }
+.gift-note span[hidden] { display: none; }
+.gift-note p { margin: 0; }
 /* 礼物投影：脚下一团贴地的椭圆暗影，配合图片自身的下沉投影 */
 .gift-portrait { position: relative; isolation: isolate; }
 .gift-portrait::before {
@@ -280,7 +281,6 @@
   .gift-greeting { padding: 4px 10px 20px; }
   .gift-reveal { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 22px; }
   .gift-figure img { width: min(82vw, 390px); }
-  .gift-figure h3 { margin-top: 4px; }
   .gift-note { width: min(100%, 480px); margin: 0 auto 8px; padding: 18px 17px; font-size: clamp(19px, 5vw, 23px); transform: rotate(-1deg); }
   .gift-greeting h2 { text-align: center; }
 }
@@ -295,18 +295,16 @@
   .gift-snow, .gift-figure[data-render] i { display: none; }
 }
 
-/* —— 电脑端：宝物独占左栏并垂直居中；祝福、名称、介绍整体在右栏垂直居中 ——
+/* —— 电脑端：宝物独占左栏并垂直居中；祝福与（含名称的）介绍卡片整体在右栏垂直居中 ——
    放在全部基础规则之后，保证这里的声明优先。
-   网格上下各留一行等高的弹性空行，右侧三行文字因此作为一个整体与左侧宝物中线对齐。 */
+   网格上下各留一行等高的弹性空行，右侧文字因此作为一个整体与左侧宝物中线对齐。 */
 @media (min-width: 681px) {
-  .gift-letter { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(360px, .95fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: clamp(28px, 4vw, 56px); }
-  .gift-reveal, .gift-figure, .gift-figure figcaption { display: contents; }
-  .gift-figure .gift-portrait { grid-column: 1; grid-row: 1 / span 5; align-self: center; width: 100%; height: min(66vh, 580px); }
+  .gift-letter { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(360px, .95fr); grid-template-rows: 1fr auto auto 1fr; column-gap: clamp(28px, 4vw, 56px); }
+  .gift-reveal, .gift-figure { display: contents; }
+  .gift-figure .gift-portrait { grid-column: 1; grid-row: 1 / span 4; align-self: center; width: 100%; height: min(66vh, 580px); }
   .gift-figure img { width: 100%; height: 100%; margin: 0; object-fit: contain; }
   .gift-greeting { grid-column: 2; grid-row: 2; padding: 0 0 26px; text-align: left; border-bottom: 0; }
   .gift-greeting h2 { margin: 0 0 14px; text-align: left; }
   .gift-greeting p { margin: 0; max-width: none; text-align: left; }
-  .gift-figure h3 { grid-column: 2; grid-row: 3; align-self: end; margin: 0 0 12px; text-align: left; font-size: clamp(24px, 2.3vw, 32px); }
-  .gift-figure span { grid-column: 2; grid-row: 3; align-self: end; justify-self: end; margin-bottom: 14px; font-size: 16px; }
-  .gift-note { grid-column: 2; grid-row: 4; margin: 0; padding: clamp(24px, 3vw, 38px); font-size: clamp(21px, 2.1vw, 28px); line-height: 1.55; transform: rotate(-1deg); }
+  .gift-note { grid-column: 2; grid-row: 3; margin: 0; padding: clamp(24px, 3vw, 38px); font-size: clamp(21px, 2.1vw, 28px); line-height: 1.55; transform: rotate(-1deg); }
 }
