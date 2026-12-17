@@ -13,6 +13,10 @@
 - `shared/chapter-sidebar.js` / `.css`：四个页面的侧栏外框，保留全书搜索和章卷按钮，下面直接展示原有「码字主题／其他」站点链接；不显示草稿、已发布、筛选、更多菜单或示例章节。
 - `tests/site-smoke.cjs`：发布前静态冒烟测试。
 
+### 本地预览
+
+预览面板打不开依赖上级目录的页面（`themes/*/index.html` 引用 `../../shared/`），要用本地服务器打开。用 `python3 -m http.server` 起的服务在对话结束后会对所有路径返回 404，不要再用。改用仓库自带的 `node tools/preview-server.cjs [端口]`（默认 8768）：启动时把 `themes/christmas` 和 `shared` 读进内存，读盘失败时回退到内存副本，所以对话结束后预览链接仍可用。地址：`http://127.0.0.1:8768/themes/christmas/index.html`，图鉴 `gift-gallery.html`。
+
 ## 目录约定
 
 `SITE_NAV` 中的 `href` 以站点根 `/dog-watcher/` 为基准；页面设置 `data-page-id` 后会自动高亮当前项。不要在页面内复制目录配置。主题链接须写完整 `themes/<主题>/index.html`，不能只写目录路径，否则本地 `file://` 打开时不会进入页面。
