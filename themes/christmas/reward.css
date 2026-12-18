@@ -25,7 +25,13 @@
 }
 .christmas-moon {
   opacity: var(--moon-opacity, .4);
-  filter: drop-shadow(0 0 var(--moon-glow, 1px) #ffd68b94);
+  /* 月缘微光：三层贴边投影沿月相轮廓发光（弯月也只亮亮的那一侧）。
+     最内一层是细而亮的金白边，中间一层是朦胧的暖金雾，最外一层很淡、铺得最开。
+     投影半径随字数增大（--moon-glow 由 reward.js 写入，1px → 7px）。 */
+  filter:
+    drop-shadow(0 0 1.5px #fff0cfcc)
+    drop-shadow(0 0 calc(var(--moon-glow, 1px) + 4px) #ffcd7d73)
+    drop-shadow(0 0 18px #ffb95540);
 }
 .christmas-moon-aura {
   width: calc(var(--moon-size) * 1.9);
