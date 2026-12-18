@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { NAMES, CREATURES, validThresholds, parseSettings, stageFor, editEffect, WeatherPace, clamp, approach } =
+  const { NAMES, CREATURES, flightMilestones, validThresholds, parseSettings, stageFor, editEffect, WeatherPace, Vortex, PREVIEW_LIMITS, FLASH_SIZE, sizeLimit, smooth, approach } =
     window.BambooWeatherModel;
   const { countWords } = window.MeadowStats;
   const $ = id => document.getElementById(id);
@@ -13,7 +13,8 @@
     try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
   };
   const settings = parseSettings(read(SETTINGS_KEY));
-  const storedCount = read(RUN_KEY)?.count;
+  const savedRun = read(RUN_KEY);
+  const storedCount = savedRun?.count;
   let count = Number.isSafeInteger(storedCount) && storedCount > 0 ? storedCount : 0;
   const pace = new WeatherPace();
   const previewPace = new WeatherPace();
@@ -26,39 +27,89 @@
   const thresholds = settings.thresholds.map((_, i) => $('milestone' + (i + 1)));
   const switches = { weatherMotion: 'motion', weatherSound: 'sound', creatureSound: 'creatures' };
 
-  let preview = null;
+  const TYPING_GRACE_MS = 540;
+  const PREVIEW_WRITING_SECONDS = 64;
+  let preview = null, previewStarted = 0, lastTyped = -Infinity, mistInput = false;
   let actualStage = stageFor(count, settings.thresholds);
-  let level = actualStage, cloudSince = -32, time = 0, frameId = 0, last = null;
+  let level = actualStage, time = 0, frameId = 0, last = null;
   let strength = 0, direction = 1;
-  let cloud = Number(level >= 1), sunny = Number(level >= 2), size = cloudSize();
-  let nextStrike = level === 2 ? 2.5 : 8, strike = null, pendingThunder = null, firstStrike = level === 2;
-  let nextFlight = 6, flight = null, creatureIndex = 0, openingPasses = 0, slowFrames = 0;
+  let cloud = 0, vortex = new Vortex(), beforePreview = null;
+  let nextStrike = 0, strike = null, pendingThunder = null;
+  let pendingFlights = 0, previewFlight = false;
+  if (savedRun?.flightThreshold === settings.thresholds[3] && savedRun.flightInterval === settings.flightInterval
+      && Number.isSafeInteger(savedRun.pendingFlights) && savedRun.pendingFlights > 0) {
+    pendingFlights = Math.min(savedRun.pendingFlights, flightMilestones(count, settings));
+  }
+  let flight = null, creatureBag = [], lastCreature = null, slowFrames = 0;
+  // Resume only growth earned by actual arrivals, never infer a full bank from count.
+  if (level >= 2 && Number.isFinite(savedRun?.size)) {
+    vortex.angle = Number.isFinite(savedRun.angle) ? savedRun.angle : 0;
+    vortex.size = Math.max(0, Math.min(savedRun.size, sizeLimit(count, settings.thresholds)));
+    vortex.seed = vortex.size > 0 ? 1 : Math.min(1, Math.max(0, Number(savedRun.seed) || 0));
+    if (vortex.size >= FLASH_SIZE && Number.isFinite(savedRun.sinceFlash)) {
+      vortex.sinceFlash = savedRun.sinceFlash;
+      nextStrike = 12;
+      if (level >= 3) vortex.sunny = Math.min(1, Math.max(0, Number(savedRun.sunny) || 0));
+    }
+  }
+
+  function saveRun() {
+    const active = beforePreview?.vortex ?? vortex;
+    save(RUN_KEY, {
+      count, angle: active.angle, size: active.size, seed: active.seed, sinceFlash: active.sinceFlash, sunny: active.sunny,
+      pendingFlights, flightThreshold: settings.thresholds[3], flightInterval: settings.flightInterval
+    });
+  }
+
+  function nextCreature() {
+    if (!creatureBag.length) {
+      creatureBag = [...CREATURES];
+      for (let i = creatureBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [creatureBag[i], creatureBag[j]] = [creatureBag[j], creatureBag[i]];
+      }
+      if (creatureBag.length > 1 && creatureBag[creatureBag.length - 1] === lastCreature) {
+        [creatureBag[0], creatureBag[creatureBag.length - 1]] = [creatureBag[creatureBag.length - 1], creatureBag[0]];
+      }
+    }
+    lastCreature = creatureBag.pop();
+    return lastCreature;
+  }
 
   function progress() {
-    const label = actualStage ? NAMES[actualStage] : '竹林';
+    const active = beforePreview?.vortex ?? vortex;
+    let label = actualStage ? '水雾升起' : '竹林雨声';
+    if (actualStage >= 2) {
+      if (active.seed > 0) label = '凝成小漩涡';
+      if (active.size > .01) label = '漩涡渐大';
+      if (active.sinceFlash !== null) label = '闪电';
+      if (active.sunny > .01) label = '七彩祥云';
+      if (actualStage === 4 && active.readyToFly) label = '吉祥兽';
+    }
+    if (!motion()) label = NAMES[actualStage];
     const next = settings.thresholds[actualStage];
-    const remaining = next ? ' · 再写 ' + (next - count).toLocaleString('zh-CN') + ' 字解锁' + NAMES[actualStage + 1] : '';
+    const untilFlight = settings.flightInterval - (count - settings.thresholds[3]) % settings.flightInterval;
+    const remaining = next ? ' · 再写 ' + (next - count).toLocaleString('zh-CN') + ' 字解锁' + NAMES[actualStage + 1]
+      : ' · 距下一只吉祥兽 ' + untilFlight.toLocaleString('zh-CN') + ' 字';
     $('runProgress').textContent = '本轮 ' + count.toLocaleString('zh-CN') + ' 字 · ' + label + remaining;
   }
 
-  function cloudSize() {
-    if (preview !== null) return .65;
-    const [start, , final] = settings.thresholds;
-    return clamp((count - start) / (final - start + 450));
+  function cloudLimit() {
+    return preview === null ? sizeLimit(count, settings.thresholds) : PREVIEW_LIMITS[preview];
   }
 
-  function selectStage(target, { opening = false, retreating = false } = {}) {
-    if (target && (preview !== null || level === 0) && cloud < .006) cloudSince = opening ? time : time - 32;
+  function selectStage(target) {
     level = target;
-    strike = null;
-    pendingThunder = null;
-    if (retreating && flight) flight.departing = true;
-    else flight = null;
-    openingPasses = opening && level === 3 ? CREATURES.length : 0;
-    creatureIndex = 0;
-    nextFlight = Math.max(time + (openingPasses ? 2.4 : 8), cloudSince + 8);
-    firstStrike = level === 2;
-    nextStrike = time + (opening ? 2.2 : 6);
+    if (level < 4 && flight) flight.departing = true;
+  }
+
+  function resetSky() {
+    vortex = new Vortex();
+    scene.resetMist();
+    previewFlight = false;
+    nextStrike = 0;
+    pendingThunder = strike = flight = null;
+    cloud = 0;
   }
 
   function schedule() {
@@ -68,16 +119,11 @@
   function resetWeather() {
     pace.reset();
     previewPace.reset();
+    lastTyped = -Infinity;
+    mistInput = false;
     strength = 0;
     direction = 1;
     scene.clear();
-  }
-
-  function steady() {
-    cloud = Number(level >= 1);
-    sunny = Number(level >= 2);
-    size = cloudSize();
-    cloudSince = time - 32;
   }
 
   function tick(now) {
@@ -93,15 +139,21 @@
     const moving = motion();
     if (moving) time += dt;
     const activity = (preview === null ? pace : previewPace).at(now);
-    const demonstration = preview !== null && activity.strength === 0;
+    const previewTyping = moving && preview !== null && time - previewStarted < PREVIEW_WRITING_SECONDS;
+    const typing = previewTyping || now - lastTyped <= TYPING_GRACE_MS;
+    const demonstration = previewTyping && activity.strength === 0;
     const desired = demonstration ? .58 : activity.strength;
     direction = approach(direction, demonstration ? 1 : activity.direction, dt, .23);
     strength = approach(strength, desired, dt, desired > strength ? .31 : .29);
     if (desired === 0 && strength < .004) strength = 0;
 
-    if (!moving) steady();
-    const cloudAge = time - cloudSince;
-    const gathered = scene.gatheredCloud(cloudAge);
+    const emitMist = level >= 1 && (previewTyping || mistInput);
+    mistInput = false;
+    const limit = cloudLimit();
+    if (moving) {
+      const delivered = scene.advanceMist(time, emitMist ? Math.max(.23, desired) : 0, level >= 2);
+      vortex.advance(dt, { level, limit, delivered, typing, rate: activity.rate });
+    }
 
     if (!moving) {
       scene.clear();
@@ -110,12 +162,15 @@
       flight = null;
     } else {
       cloud = approach(cloud, Number(level >= 1), dt, level >= 1 ? 1.35 : .85);
-      if (cloud < .006 && level === 0) cloud = 0;
-      // In a fresh stage preview the white clouds visibly gather before they take on color.
-      sunny = approach(sunny, Number(level >= 2 && gathered >= .12), dt, level >= 2 ? 2.1 : .58);
-      if (sunny < .006 && level < 2) sunny = 0;
-      size = approach(size, cloudSize(), dt, 1.15);
-      if (level === 2 && time >= nextStrike && gathered >= .22 && sunny >= .35) {
+      if (cloud && cloud < .006 && level === 0) {
+        cloud = 0;
+        scene.resetMist();
+      }
+      if (limit < FLASH_SIZE || (preview !== null && preview < 4)) {
+        pendingThunder = strike = null;
+        nextStrike = 0;
+      } else if (vortex.readyToFlash && time >= nextStrike) {
+        const firstStrike = vortex.sinceFlash === null;
         const near = firstStrike || Math.random() < .45;
         const side = firstStrike ? .40 + Math.random() * .20 : .26 + Math.random() * .51;
         strike = {
@@ -124,39 +179,48 @@
         };
         const delay = near ? .7 + Math.random() * .7 : 3 + Math.random() * 2.5;
         pendingThunder = { time: time + delay, side: .18 + .64 * side, near };
-        firstStrike = false;
-        nextStrike = time + 20 + Math.random() * 12;
+        if (firstStrike) vortex.sinceFlash = 0;
+        nextStrike = time + 16 + Math.random() * 10;
       }
       if (pendingThunder && time >= pendingThunder.time) {
         sound.cue('thunder', settings, pendingThunder.side, pendingThunder.near);
         pendingThunder = null;
       }
-      if (strike && time - strike.start >= .86) strike = null;
+      if (strike && time - strike.start >= .93) strike = null;
 
-      if (level === 3 && !flight && time >= nextFlight && gathered >= .28) {
-        const kind = CREATURES[creatureIndex];
-        const duration = kind === 'dragon' ? 12 : 10.5;
-        flight = { kind, start: time, progress: 0, opacity: 1, duration, called: false };
-        creatureIndex = (creatureIndex + 1) % CREATURES.length;
-        openingPasses = Math.max(0, openingPasses - 1);
-        nextFlight = time + duration + (openingPasses ? 1.7 : 24);
+      const flightDue = preview === null ? pendingFlights > 0 : previewFlight;
+      if (level === 4 && !flight && flightDue && vortex.readyToFly) {
+        if (preview === null) {
+          pendingFlights--;
+          saveRun();
+        } else {
+          previewFlight = false;
+        }
+        flight = { kind: nextCreature(), progress: 0, opacity: 1, called: false };
       }
       if (flight) {
-        flight.progress = (time - flight.start) / flight.duration;
+        flight.progress += dt / settings.flightDuration;
         if (flight.departing) flight.opacity = approach(flight.opacity, 0, dt, .23);
-        if (flight.progress >= .43 && !flight.called && !flight.departing) {
+        if (flight.progress >= .22 && !flight.called && !flight.departing) {
           flight.called = true;
           sound.cue(flight.kind, settings);
         }
-        if (flight.progress >= 1 || flight.opacity < .015) flight = null;
+        if (flight.progress >= 1 || flight.opacity < .015) {
+          flight = null;
+        }
       }
     }
 
+    const size = moving ? vortex.size : limit;
+    const sunny = moving ? vortex.sunny : Number(level >= 3);
+    const condensation = moving ? smooth(vortex.seed) : Number(level >= 2);
+    const gathered = condensation * (.36 + .64 * smooth(size / .85));
     const frame = {
       strength, direction, size, strike, flight, time, dt, still: !moving,
-      cloud, sunny, cloudAge, gathered
+      cloud: moving ? cloud : Number(level >= 1), sunny, vortexAngle: vortex.angle, gathered
     };
     canvas.hidden = !scene.ctx || (!level && !strength && !cloud && !flight);
+    if (dialog.open && Math.floor(time) !== Math.floor(time - dt)) progress();
     canvas.dataset.stage = String(level);
     canvas.dataset.direction = direction < -.03 ? 'up' : direction > .03 ? 'down' : 'turning';
 
@@ -176,10 +240,20 @@
     preview = null;
     $('stopPreview').hidden = true;
     previewPace.reset();
+    lastTyped = -Infinity;
+    mistInput = false;
     strength = 0;
     sound.stopEvents();
+    resetSky();
+    if (beforePreview) {
+      ({ vortex, cloud } = beforePreview);
+      const { time: pausedAt, ...mist } = beforePreview.mistState;
+      for (const plume of mist.mist) plume.born += time - pausedAt;
+      mist.nextMistAt += time - pausedAt;
+      Object.assign(scene, mist);
+      beforePreview = null;
+    }
     selectStage(actualStage);
-    steady();
     scene.clear();
     schedule();
     if (reopen && !dialog.open) dialog.showModal();
@@ -191,16 +265,31 @@
     const addsMotion = /^(insertText|insertCompositionText|insertFromComposition)$/.test(inputType)
       && before !== after && typeof data === 'string' && /[\p{L}\p{N}]/u.test(data);
     if (!added && !deleted && !addsMotion) return;
+    if (deleted) {
+      lastTyped = -Infinity;
+      mistInput = false;
+    } else if (added || addsMotion) {
+      lastTyped = now;
+      mistInput = true;
+    }
     (preview === null ? pace : previewPace).record(now, deleted ? -1 : 1, deleted || added);
     const nextCount = Math.max(0, count + added - removed);
     if (preview === null && nextCount !== count) {
+      // Count boundary crossings, not keystrokes. Multiple IME commits may
+      // earn more than one pass, which play one at a time after the sky is ready.
+      const crossed = flightMilestones(nextCount, settings) - flightMilestones(count, settings);
+      pendingFlights = motion() ? Math.max(0, pendingFlights + crossed) : 0;
+      if (nextCount < count) {
+        const [, seed, color] = settings.thresholds;
+        vortex.reverse((count - nextCount) * Math.min(.012, .64 / (color - seed)));
+      }
       count = nextCount;
-      save(RUN_KEY, { count });
       const stage = stageFor(count, settings.thresholds);
       if (stage !== actualStage) {
-        selectStage(stage, { opening: stage > actualStage, retreating: stage < actualStage });
+        selectStage(stage);
         actualStage = stage;
       }
+      saveRun();
       progress();
     }
     schedule();
@@ -214,9 +303,14 @@
       save(SETTINGS_KEY, settings);
       if (key === 'sound' && !settings.sound) sound.stop();
       if (key === 'sound' && settings.sound) sound.unlock(settings);
+      if (key === 'creatures' || key === 'sound') clearSample();
       if (key === 'motion') {
+        if (!settings.motion) {
+          pendingFlights = 0;
+          saveRun();
+        }
         selectStage(level);
-        steady();
+        flight = null;
       }
       schedule();
     });
@@ -234,50 +328,82 @@
   });
   changeVolume();
 
+  const durationControl = $('flightDuration');
+  durationControl.value = settings.flightDuration;
+  function showDuration() {
+    $('flightDurationValue').value = settings.flightDuration + ' 秒';
+  }
+  showDuration();
+  durationControl.addEventListener('input', () => {
+    settings.flightDuration = Number(durationControl.value);
+    showDuration();
+    save(SETTINGS_KEY, settings);
+  });
+
+  const intervalControl = $('flightInterval');
+  intervalControl.value = settings.flightInterval;
   thresholds.forEach((input, i) => { input.value = settings.thresholds[i]; });
   $('thresholdForm').addEventListener('submit', event => {
     event.preventDefault();
     const values = thresholds.map(input => input.valueAsNumber);
     const feedback = $('thresholdMessage');
     if (!validThresholds(values)) {
-      feedback.textContent = '请输入三个从小到大排列的正整数字数。';
+      feedback.textContent = '请输入四个从小到大排列的正整数字数。';
       return;
     }
+    const interval = intervalControl.valueAsNumber;
+    if (settings.thresholds[3] !== values[3] || settings.flightInterval !== interval) {
+      // Rebase on the current count without playing past intervals retroactively.
+      pendingFlights = 0;
+    }
+    settings.flightInterval = interval;
     settings.thresholds = values;
+    saveRun();
     save(SETTINGS_KEY, settings);
     const target = stageFor(count, values);
     if (preview === null && target !== actualStage) {
-      selectStage(target, { opening: target > actualStage, retreating: target < actualStage });
+      selectStage(target);
     }
     actualStage = target;
     progress();
-    feedback.textContent = '字数门槛已保存。';
+    feedback.textContent = '已保存。解锁后每写 ' + interval + ' 字，随机出现一只吉祥兽。';
     schedule();
   });
 
   $('restartRun').addEventListener('click', () => {
     count = 0;
+    pendingFlights = 0;
     actualStage = 0;
-    save(RUN_KEY, { count });
+    resetSky();
+    beforePreview = null;
+    preview = null;
+    $('stopPreview').hidden = true;
+    saveRun();
     resetWeather();
     sound.stopEvents();
     selectStage(0);
-    steady();
     progress();
     $('thresholdMessage').textContent = '已重开本轮，正文仍在编辑器中。';
     schedule();
   });
 
   $('startPreview').addEventListener('click', () => {
+    beforePreview ??= {
+      vortex, cloud,
+      mistState: { mist: scene.mist, mistSequence: scene.mistSequence, nextMistAt: scene.nextMistAt, time }
+    };
     preview = Number($('previewStage').value);
+    previewStarted = time;
+    lastTyped = -Infinity;
+    mistInput = false;
+    resetSky();
     previewPace.reset();
     strength = 0;
     sound.stopEvents();
     sound.unlock(settings);
-    cloud = 0;
-    sunny = 0;
     scene.clear();
-    selectStage(preview, { opening: true });
+    previewFlight = preview === 6;
+    selectStage([0, 1, 2, 2, 2, 3, 4][preview]);
     dialog.close();
     $('stopPreview').hidden = false;
     $('stopPreview').focus();
@@ -285,6 +411,28 @@
   });
 
   let auditionSequence = 0;
+  function clearSample() {
+    auditionSequence++;
+    sound.stopAudition();
+    $('soundFeedback').textContent = '';
+  }
+  dialog.addEventListener('close', clearSample);
+  $('testCreature').addEventListener('click', async () => {
+    const sequence = ++auditionSequence;
+    const feedback = $('soundFeedback');
+    if (!settings.sound || !settings.creatures || !settings.volume) {
+      feedback.textContent = '请开启声音和神兽音效，并调高音量。';
+      return;
+    }
+    const choice = $('creatureSample').selectedOptions[0];
+    const unlocked = await sound.unlock(settings);
+    if (sequence !== auditionSequence || !dialog.open) return;
+    feedback.textContent = unlocked && sound.audition(choice.value, settings)
+      ? '正在试听' + choice.textContent + '。' : '请再次点击试听。';
+    setTimeout(() => {
+      if (sequence === auditionSequence) feedback.textContent = '';
+    }, 3500);
+  });
   $('testThunder').addEventListener('click', async () => {
     const feedback = $('soundFeedback');
     const sequence = ++auditionSequence;
@@ -292,6 +440,7 @@
       feedback.textContent = '请打开声音并调高音量。';
       return;
     }
+    sound.stopAudition();
     let timer;
     const unlocked = await Promise.race([
       sound.unlock(settings).then(async running => {
@@ -323,10 +472,8 @@
     flight = null;
     strike = null;
     pendingThunder = null;
-    openingPasses = 0;
-    nextFlight = time + 6;
-    firstStrike = level === 2;
-    nextStrike = time + 13;
+    saveRun();
+    nextStrike = vortex.sinceFlash === null ? time : time + 6;
   }
   function resume() {
     sound.resume(settings);
@@ -345,7 +492,7 @@
   observer.observe(document.querySelector('.editor'));
   reduced.addEventListener('change', () => {
     selectStage(level);
-    steady();
+    flight = null;
     schedule();
   });
   for (const type of ['pointerdown', 'click', 'keydown']) {
@@ -356,6 +503,7 @@
     }, { passive: true });
   }
 
+  $('themeButton').addEventListener('click', progress);
   progress();
   schedule();
   window.BambooWeather = { commit };

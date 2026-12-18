@@ -6,8 +6,8 @@ const { pathToFileURL, fileURLToPath } = require('node:url');
 
 const root = path.resolve(__dirname, '..');
 const script = fs.readFileSync(path.join(root, 'shared/site-nav.js'), 'utf8');
-const routes = ['themes/meadow/index.html', 'themes/coastal-road/index.html', 'themes/christmas/index.html', 'write.html'];
-const ids = ['meadow', 'coastal-road', 'christmas', 'dog-watcher'];
+const routes = ['themes/meadow/index.html', 'themes/coastal-road/index.html', 'themes/christmas/index.html', 'themes/bamboo-rain/index.html', 'write.html'];
+const ids = ['meadow', 'coastal-road', 'christmas', 'bamboo-rain', 'dog-watcher'];
 
 // Execute the production renderer with a minimal DOM sink and inspect the anchors
 // it actually creates. This checks URL construction, not browser navigation.
@@ -56,4 +56,4 @@ for (const base of [pathToFileURL(root + path.sep), new URL('http://localhost:87
     }
   }
 }
-console.log('PASS: rendered navigation targets real HTML files across file://, localhost and GitHub Pages (48 links)');
+console.log('PASS: rendered navigation targets real HTML files across file://, localhost and GitHub Pages (75 links)');

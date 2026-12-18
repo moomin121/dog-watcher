@@ -26,7 +26,8 @@
           // Explicit files also work when opened directly with file://.
           { id: 'meadow', title: '风吹草低', href: 'themes/meadow/index.html' },
           { id: 'coastal-road', title: '通向海边', href: 'themes/coastal-road/index.html' },
-          { id: 'christmas', title: '圣诞快乐', href: 'themes/christmas/index.html' }
+          { id: 'christmas', title: '圣诞快乐', href: 'themes/christmas/index.html' },
+          { id: 'bamboo-rain', title: '竹雨生祥', href: 'themes/bamboo-rain/index.html' }
         ]
       },
       {

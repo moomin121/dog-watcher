@@ -6,20 +6,22 @@
   <meta name="theme-color" content="#122c29">
   <title>竹雨生祥 · 动态码字主题</title>
   <link rel="stylesheet" href="../coastal-road/styles.css?v=11">
-  <link rel="stylesheet" href="theme.css?v=4">
+  <link rel="stylesheet" href="theme.css?v=14">
   <script src="../coastal-road/stats.js?v=3" defer></script>
-  <script src="weather-model.js?v=7" defer></script>
-  <script src="scene.js?v=14" defer></script>
+  <script src="weather-model.js?v=16" defer></script>
+  <script src="volume-cloud.js?v=15" defer></script>
+  <script src="assets/rising-clouds.js?v=1" defer></script>
+  <script src="scene.js?v=36" defer></script>
   <script src="assets/rain-recording.js?v=1" defer></script>
   <script src="assets/thunder-recording.js?v=1" defer></script>
-  <script src="audio.js?v=9" defer></script>
-  <script src="weather.js?v=12" defer></script>
+  <script src="audio.js?v=12" defer></script>
+  <script src="weather.js?v=23" defer></script>
   <script src="../../shared/writer-indent.js" defer></script>
-  <script src="app.js?v=1" defer></script>
+  <script src="app.js?v=2" defer></script>
   <link rel="stylesheet" href="../../shared/site-nav.css?v=14">
   <link rel="stylesheet" href="../../shared/chapter-sidebar.css?v=2">
   <script src="../../shared/chapter-sidebar.js?v=2" defer></script>
-  <script src="../../shared/site-nav.js?v=18" defer></script>
+  <script src="../../shared/site-nav.js?v=19" defer></script>
   <link rel="stylesheet" href="../../shared/page-loading.css?v=16">
   <script src="../../shared/page-loading.js?v=16" defer></script>
 </head>
@@ -27,6 +29,8 @@
   <div id="pageLoading" role="status" aria-label="页面加载中"><span class="loading-spinner"></span>正在准备编辑器…</div>
   <div class="wallpaper" aria-hidden="true"></div>
   <canvas id="weatherCanvas" class="weather-canvas" aria-hidden="true" hidden></canvas>
+  <div id="weatherCreature" class="weather-creature" aria-hidden="true" hidden><img alt=""></div>
+  <canvas id="weatherForeground" class="weather-canvas weather-foreground" aria-hidden="true" hidden></canvas>
   <div class="app" aria-label="作家助手写作界面 · 竹雨生祥">
     <header class="titlebar">
       <div class="tabs">
@@ -106,6 +110,9 @@
     </div>
     <aside class="stats" id="statsPanel" aria-label="字数统计">
       <div class="stats-head"><span>字数统计</span><button id="statsClose" type="button" aria-label="关闭字数统计">×</button></div>
+      <figure class="stats-visual">
+        <span class="stats-typing" id="statsTyping" aria-hidden="true"><img src="assets/stats-typing.webp" alt="" width="80" height="3360"></span>
+      </figure>
       <div class="stat-rows">
         <div><span>本章字数</span><b id="statChapter">0</b></div>
         <div><span>码字速率(字/分)</span><b id="statSpeed">0</b></div>
@@ -121,24 +128,34 @@
       <p id="runProgress" class="run-progress"></p>
       <form id="thresholdForm">
         <div class="threshold-grid">
-          <label>白云漩涡<input id="milestone1" type="number" min="1" max="1000000" step="1" value="500" required></label>
-          <label>祥云雷鸣<input id="milestone2" type="number" min="1" max="1000000" step="1" value="1000" required></label>
-          <label>神兽掠云<input id="milestone3" type="number" min="1" max="1000000" step="1" value="1500" required></label>
+          <label>水雾升起<input id="milestone1" type="number" min="1" max="1000000" step="1" value="20" required></label>
+          <label>凝成小漩涡<input id="milestone2" type="number" min="1" max="1000000" step="1" value="50" required></label>
+          <label>七彩祥云<input id="milestone3" type="number" min="1" max="1000000" step="1" value="100" required></label>
+          <label>吉祥兽解锁<input id="milestone4" type="number" min="1" max="1000000" step="1" value="150" required></label>
+          <label class="flight-interval">解锁后每写<input id="flightInterval" type="number" min="1" max="1000000" step="1" value="50" required aria-label="吉祥兽出现间隔字数">字，随机出现一只</label>
         </div>
         <div class="weather-actions"><button class="btn-ghost" type="submit">保存门槛</button><button id="restartRun" class="btn-ghost" type="button">重开本轮</button></div>
-        <p class="atmosphere-hint" id="thresholdMessage" role="status">门槛按从小到大排列。删除会扣回本轮字数，跌过门槛时天象会回退。</p>
+        <p class="atmosphere-hint" id="thresholdMessage" role="status">水雾汇入，漩涡逐渐变大。闪电过后，白云转为七彩。</p>
       </form>
     </fieldset>
     <fieldset class="atmosphere">
       <legend>氛围与预览</legend>
       <label class="switch-row">动画<input id="weatherMotion" type="checkbox" checked></label>
       <label class="switch-row">声音<input id="weatherSound" type="checkbox" checked></label>
-      <label class="switch-row">神兽音效<input id="creatureSound" type="checkbox" checked></label>
+      <div class="creature-audio">
+        <label class="switch-row">神兽音效<input id="creatureSound" type="checkbox" checked></label>
+        <select id="creatureSample" aria-label="选择试听的吉祥兽">
+          <option value="dragon">金龙</option><option value="phoenix">凤凰</option><option value="koi">巨鲲</option>
+          <option value="crane">仙鹤</option><option value="qilin">祥兽</option><option value="horse">天马</option><option value="deer">灵鹿</option>
+        </select>
+        <button id="testCreature" class="btn-ghost" type="button">试听</button>
+      </div>
+      <label class="range-row" for="flightDuration"><span>神兽飞越时长</span><output id="flightDurationValue" for="flightDuration">6 秒</output><input id="flightDuration" type="range" min="3" max="18" step="1" value="6"></label>
       <label class="range-row" for="weatherVolume"><span>音量</span><output id="weatherVolumeValue" for="weatherVolume">25%</output><input id="weatherVolume" type="range" min="0" max="100" value="25"></label>
-      <label class="select-row">阶段<select id="previewStage"><option value="0">竹林雨声</option><option value="1">白云漩涡</option><option value="2">祥云雷鸣</option><option value="3">神兽掠云</option></select></label>
+      <label class="select-row">阶段<select id="previewStage"><option value="0">雨</option><option value="1">水雾升起</option><option value="2">凝成小漩涡</option><option value="3">漩涡渐大</option><option value="4">闪电</option><option value="5">七彩祥云</option><option value="6">吉祥兽</option></select></label>
       <div class="weather-actions"><button id="startPreview" class="btn-primary" type="button">预览阶段</button><button id="testThunder" class="btn-ghost" type="button">试听雷声</button></div>
       <p id="soundFeedback" class="atmosphere-hint" role="status"></p>
-      <p class="atmosphere-hint">预览不计入进度。预览时也可以输入或删除，体验雨势变化。</p>
+      <p class="atmosphere-hint">预览从起雾开始。云雾汇聚后会出现所选阶段，预览输入不计入本轮。</p>
     </fieldset>
     <label class="select-row">正文字号<select id="fontSelect"><option value="15">15 px</option><option value="16">16 px</option><option value="18" selected>18 px</option><option value="20">20 px</option><option value="22">22 px</option></select></label>
   </dialog>

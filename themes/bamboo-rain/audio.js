@@ -101,17 +101,20 @@
       const target = (parameter, value, duration = .13) => parameter.setTargetAtTime(value, t, duration);
       const level = settings.sound && !document.hidden ? settings.volume / 100 : 0;
       target(this.master.gain, level, .045);
-      const { strength, direction, flight } = frame;
+      const { direction, flight } = frame;
+      // Use the same cutoff as the visible rain. The gain envelope fades the
+      // loops in and out without leaving an audible rain bed between showers.
+      const strength = frame.strength > .003 ? frame.strength : 0;
       const falling = Math.max(0, direction);
       const rising = Math.max(0, -direction);
       const recorded = this.recordedRain;
       const fallback = !recorded && !this.loadingRain ? 1 : 0;
       if (recorded) {
         const intensity = strength ** .70;
-        target(recorded.gain.gain, .36 + intensity * (falling * 1.14 + rising * .32), .20);
+        target(recorded.gain.gain, intensity * (.36 + falling * 1.14 + rising * .32), .20);
         target(recorded.filter.frequency, 3400 + strength * (6100 - rising * 1400), .24);
       }
-      target(this.rain.gain.gain, fallback * (.12 + strength ** .85 * falling * .49));
+      target(this.rain.gain.gain, fallback * strength ** .85 * (.12 + falling * .49));
       target(this.rain.filter.frequency, 610 + strength * 1840);
       target(this.patter.gain.gain, fallback * strength ** 1.6 * falling * .24);
       target(this.reverse.gain.gain, fallback * strength * rising * .34);
@@ -120,9 +123,11 @@
       const distance = pose?.visible ?? 0;
       target(this.beastGain.gain, settings.creatures ? distance ** .82 * .72 : 0, .08);
       if (this.pan && pose) target(this.pan.pan, (pose.x - .5) * 1.65, .09);
-      target(this.air.filter.frequency, (flight?.kind === 'phoenix' ? 1250 : 600) + distance * 570);
-      target(this.air.gain.gain, flight?.kind === 'phoenix'
-        ? .1 + .33 * (.5 + .5 * Math.sin(flight.progress * 54)) ** 4 : .30);
+      const winged = flight?.kind === 'phoenix' || flight?.kind === 'crane';
+      const windHz = winged ? 1250 : flight?.kind === 'koi' ? 330 : 610;
+      target(this.air.filter.frequency, windHz + distance * 480);
+      target(this.air.gain.gain, winged
+        ? .08 + .23 * (.5 + .5 * Math.sin(flight.progress * 54)) ** 4 : .17);
     }
 
     track(source) {
@@ -227,23 +232,115 @@
             : [82, 47, 3.2, .34, 'triangle', .16, 1.10]);
           break;
         }
+        default:
+          return settings.creatures && this.creatureCall(kind, this.beastGain);
+      }
+      return true;
+    }
+
+    // Keep a sample independent of the moving flight's position and fade.
+    audition(kind, settings) {
+      if (!settings.sound || !settings.creatures || !settings.volume || this.ctx?.state !== 'running') return false;
+      this.stopAudition();
+      this.master.gain.setTargetAtTime(settings.volume / 100, this.ctx.currentTime, .012);
+      this.sampleGain = this.ctx.createGain();
+      this.sampleGain.gain.value = .72;
+      this.sampleGain.connect(this.master);
+      return this.creatureCall(kind, this.sampleGain);
+    }
+
+    stopAudition() {
+      if (!this.sampleGain) return;
+      const gain = this.sampleGain;
+      gain.gain.setTargetAtTime(0, this.ctx.currentTime, .012);
+      setTimeout(() => gain.disconnect(), 100);
+      this.sampleGain = null;
+    }
+
+    // Pitch points are in seconds and Hz. The changing harmonics give each
+    // breath a voiced onset, a sustained middle and a quiet tail.
+    voice(output, points, volume, harmonics, vibrato = 0) {
+      const { ctx } = this;
+      const start = ctx.currentTime;
+      const end = points[points.length - 1][0];
+      for (const [i, weight] of harmonics.entries()) {
+        const source = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const first = points[0][0];
+        const amplitude = volume * weight;
+        source.frequency.setValueAtTime(points[0][1] * (i + 1), start + first);
+        for (const [time, hz] of points.slice(1)) {
+          source.frequency.exponentialRampToValueAtTime(hz * (i + 1), start + time);
+        }
+        if (vibrato) {
+          const modulator = ctx.createOscillator();
+          const depth = ctx.createGain();
+          modulator.frequency.value = vibrato;
+          depth.gain.value = 24;
+          modulator.connect(depth).connect(source.detune);
+          this.track(modulator);
+          modulator.start(start + first);
+          modulator.stop(start + end);
+        }
+        gain.gain.setValueAtTime(0, start + first);
+        gain.gain.linearRampToValueAtTime(amplitude, start + first + (end - first) * .16);
+        gain.gain.linearRampToValueAtTime(amplitude * .65, start + first + (end - first) * .55);
+        gain.gain.exponentialRampToValueAtTime(.0001, start + end);
+        source.connect(gain).connect(output);
+        this.track(source);
+        source.start(start + first);
+        source.stop(start + end + .01);
+      }
+    }
+
+    creatureCall(kind, output) {
+      switch (kind) {
         case 'dragon':
-          if (!settings.creatures) return false;
-          this.rumble(this.beastGain, 690, 2.9, .46);
-          this.tone(this.beastGain, [89, 49, 2.7, .34, 'sawtooth', .02, 1.55]);
-          this.tone(this.beastGain, [137, 79, 2.24, .25, 'triangle', .10, 1.39]);
-          this.tone(this.beastGain, [58, 37, 2.05, .12, 'sine', .78, 1.11]);
+          this.rumble(output, 790, 2.9, .53);
+          this.voice(output, [[0, 73], [.38, 127], [.9, 102], [1.3, 109], [2.9, 42]],
+            .31, [1, .66, .42, .24, .11], 11);
+          this.tone(output, [61, 37, 2.2, .16, 'sine', .45, 1.16]);
           break;
         case 'phoenix':
-          if (!settings.creatures) return false;
-          this.tone(this.beastGain, [590, 620, 1.45, .36, 'sine', 0, 2.03]);
-          this.tone(this.beastGain, [916, 545, 1.07, .17, 'triangle', .36, 1.25]);
-          this.tone(this.beastGain, [1380, 768, .87, .11, 'sine', .54, 1.16]);
+          this.voice(output, [[0, 590], [.21, 985], [.53, 1200], [.8, 1090], [1.56, 645]],
+            .23, [1, .23, .055], 6);
+          this.tone(output, [990, 786, 1.26, .13, 'sine', .85, 1.30]);
+          this.tone(output, [1568, 1318, 1.3, .055, 'sine', 1.14]);
           break;
         case 'koi':
-          if (!settings.creatures) return false;
-          this.rumble(this.beastGain, 470, 3.4, .26);
-          this.rumble(this.beastGain, 1150, 1.4, .12, false, .54);
+          this.rumble(output, 410, 3.4, .35);
+          this.voice(output, [[0, 96], [.8, 182], [1.6, 163], [2.15, 117], [3.4, 75]],
+            .31, [1, .34, .10], 1.9);
+          this.tone(output, [142, 77, 2.3, .13, 'sine', 1.05, 1.15]);
+          break;
+        case 'crane':
+          this.voice(output, [[0, 664], [.12, 838], [.32, 735], [.78, 605]],
+            .16, [1, .62, .25, .12], 9);
+          this.voice(output, [[.63, 607], [.83, 746], [1.41, 676], [1.99, 471]],
+            .14, [1, .60, .26, .10], 8);
+          break;
+        case 'qilin':
+          // Bronze chimes with inharmonic overtones, followed by a low step.
+          for (const [hz, weight] of [[329.6, .20], [492, .10], [821, .067], [1376, .029]]) {
+            this.tone(output, [hz, hz * .992, 2.45, weight, 'sine']);
+          }
+          this.rumble(output, 630, 1.65, .25, true, .38);
+          this.tone(output, [493.9, 491, 1.94, .11, 'sine', .72]);
+          break;
+        case 'horse':
+          for (const delay of [0, .12, .29, .62, .74, .91, 1.24, 1.36, 1.53]) {
+            this.rumble(output, 1320, .17, .50, true, delay);
+            this.tone(output, [158, 71, .15, .22, 'triangle', delay, .7]);
+          }
+          this.voice(output, [[.31, 368], [.59, 765], [.86, 609], [1.16, 453], [2.16, 257]],
+            .15, [1, .48, .23], 12);
+          break;
+        case 'deer':
+          this.voice(output, [[0, 427], [.20, 575], [.52, 506], [1.19, 363]],
+            .17, [1, .21, .08], 4.1);
+          for (const [hz, delay] of [[1319, .36], [1976, .62], [1568, 1.09]]) {
+            this.tone(output, [hz, hz * .997, 1.12, .055, 'sine', delay]);
+          }
           break;
         default:
           return false;
@@ -274,6 +371,7 @@
 
     stopEvents() {
       if (!this.ctx) return;
+      this.stopAudition();
       const now = this.ctx.currentTime;
       this.beastGain.gain.cancelScheduledValues(now);
       this.beastGain.gain.setValueAtTime(0, now);

@@ -17,7 +17,8 @@
     uniform vec3 uWeather;
     uniform vec4 uOpening;
     uniform vec4 uFlash;
-    uniform float uTime;
+    uniform vec4 uLight;
+    uniform float uPhase;
     uniform int uSteps;
     out vec4 color;
 
@@ -26,13 +27,14 @@
     float cloudDensity(vec3 p) {
       float relativeX = p.x - uShape.y;
       float centerBand = exp(-relativeX * relativeX * 6.0);
-      // The rotating current curves the clouds near the center of the wider bank.
       vec2 spiral = vec2(relativeX * 2.8, p.z);
       float radius = length(spiral);
-      float turn = centerBand * (0.84 / (0.78 + radius) + uTime * 0.065);
+      // Keep the spatial twist bounded. The phase moves the density through the turn
+      // without winding it tighter every revolution.
+      float turn = centerBand * (0.84 / (0.78 + radius) + 0.34 * sin(uPhase));
       mat2 curl = mat2(cos(turn), -sin(turn), sin(turn), cos(turn));
       vec2 flow = mix(vec2(p.x * 3.6, p.z), curl * spiral + vec2(uShape.y * 3.6, 0.0), centerBand * 0.77);
-      vec3 wind = vec3(uTime * 0.056, -uTime * 0.014, uTime * 0.039);
+      vec3 wind = vec3(sin(uPhase) * 0.54, sin(uPhase * 2.0) * 0.11, cos(uPhase) * 0.48);
       vec3 q = vec3(flow.x * clamp(uShape.x * 0.30, 1.9, 3.7), p.y * 4.2, flow.y * 2.4) - wind;
       float shape = noise(q);
       float detail = noise(q * 2.15 + vec3(5.2, 3.6, 8.4) + wind * 0.65);
@@ -47,22 +49,35 @@
       float cap = 1.0 - smoothstep(0.64, 1.04, abs(p.z));
       float body = shape * 0.70 + detail * 0.21 + wisps * 0.09;
       float density = edge * cap * smoothstep(mix(0.20, 0.36, nearBank), mix(0.68, 0.67, nearBank), body);
-      // The outer banks establish first and merge across the center as clouds gather.
-      float middle = 1.0 - smoothstep(0.10, 0.48, abs(p.x - 0.5));
-      density *= 1.0 - middle * (1.0 - smoothstep(0.17, 0.81, uWeather.x)) * 0.70;
-      // Displaced density makes the opening's contour belong to the cloud itself.
-      float slit = length(vec2((p.x - uOpening.x) / mix(0.12, 0.28, uOpening.y),
-        (p.y - (0.43 + p.z * 0.07)) / 0.24 + (detail - 0.5) * 0.94));
-      density *= 1.0 - uOpening.y * 0.93 * (1.0 - smoothstep(0.14, 1.30, slit)) * mix(0.45, 1.0, nearBank);
-      // A nearer lobe crosses the animal's trailing body as the cloud opens.
-      float veilX = uOpening.x + uOpening.w * 0.136;
-      float veil = length(vec2((p.x - veilX) / 0.25,
-        (p.y - 0.68) / 0.22 + (detail - 0.5) * 0.72));
-      density += uOpening.y * nearBank * cap * (1.0 - smoothstep(0.35, 1.16, veil))
-        * smoothstep(0.23, 0.71, body) * 1.45;
+      float outerRadius = mix(0.027, 0.64, uWeather.y);
+      float footprint = 1.0 - smoothstep(outerRadius * 0.72, outerRadius,
+        abs(relativeX) + (detail - 0.5) * min(0.08, outerRadius * 0.25));
+      density *= footprint;
+      if (uOpening.z > 0.001) {
+        // Displaced density makes the opening's contour belong to the cloud itself.
+        float openingPerspective = 1.0 - p.z * 0.16;
+        vec2 openingCenter = vec2(uShape.y, -p.z * 0.10)
+          + vec2(uOpening.x - uShape.y, uOpening.y) * openingPerspective;
+        float slitWidth = mix(0.28, 0.22, smoothstep(2.0, 3.4, uShape.x));
+        float slit = length((p.xy - openingCenter) / vec2(mix(0.10, slitWidth, uOpening.z), 0.20)
+          + vec2(0.0, (detail - 0.5) * 0.94));
+        density *= 1.0 - uOpening.z * 0.92 * (1.0 - smoothstep(0.12, 1.14, slit));
+        // A nearer lobe crosses the animal's trailing body as the cloud opens.
+        vec2 veilCenter = openingCenter + vec2(uOpening.w * 0.16, 0.32);
+        float veil = length((p.xy - veilCenter) / vec2(0.21, 0.22) + vec2(0.0, (detail - 0.5) * 0.72));
+        density += uOpening.z * nearBank * cap * (1.0 - smoothstep(0.35, 1.16, veil))
+          * smoothstep(0.23, 0.71, body) * 1.45;
+      }
       float eye = length(vec2(relativeX * 6.6, p.z + (shape - 0.49) * 0.7));
       float aboveEye = smoothstep(0.10, 0.42, p.y);
       density *= 1.0 - 0.53 * aboveEye * (1.0 - smoothstep(0.23, 1.08, eye));
+      // Leave a shallow eye through the front bank to show the rear spiral.
+      float aperture = length(vec2((p.x - uShape.y) / 0.25, (p.y - 0.40) / 0.24));
+      density *= mix(1.0, 0.38 + 0.62 * smoothstep(0.28, 1.0, aperture), nearBank);
+      vec2 centerLight = vec2((p.x - uShape.y) / max(uLight.y * 0.32, 0.015),
+        (p.y - uLight.x) / max(uLight.z * 0.66, 0.08));
+      float eyeOpening = 1.0 - smoothstep(0.25, 1.01, length(centerLight));
+      density *= 1.0 - uLight.w * eyeOpening * mix(0.28, 0.71, nearBank);
       return density;
     }
 
@@ -79,32 +94,57 @@
       float stepSize = 0.94 / float(uSteps);
       vec3 radiance = vec3(0.0);
       float transmission = 1.0;
-      vec3 sun = normalize(vec3(-0.53, 0.28, -0.80));
+      vec3 sun = normalize(vec3(-0.62, -0.52, 0.58));
       for (int i = 0; i < 14; i++) {
         if (i >= uSteps) break;
         float z = (nearBank ? 0.91 : -0.03) - (float(i) + 0.5) * stepSize;
         float perspective = 1.0 - z * 0.16;
-        vec3 p = vec3((uv.x - 0.5) * perspective + 0.5, uv.y * perspective - z * 0.10, z);
+        vec3 p = vec3((uv.x - uShape.y) * perspective + uShape.y, uv.y * perspective - z * 0.10, z);
         float density = cloudDensity(p);
         if (density < 0.005) continue;
-        float lightward = cloudDensity(p + sun * 0.09);
-        float shade = lightward * 0.66 + cloudDensity(p + sun * 0.25) * 0.63;
+        vec3 offset = vec3(uShape.y - p.x, uLight.x - p.y, -0.12 - p.z);
+        vec3 towardEye = normalize(vec3(offset.x * uShape.x, offset.yz) + vec3(0.0001));
+        vec2 radial = offset.xy / max(uLight.yz, vec2(0.01));
+        float distanceToEye = length(radial);
+        float eyeReach = exp(-distanceToEye * distanceToEye * 2.0 - abs(offset.z) * 0.55);
+        vec3 lightDirection = normalize(mix(sun, towardEye, min(0.68, uLight.w * eyeReach)));
+        vec3 stepToLight = vec3(lightDirection.x / uShape.x, lightDirection.yz);
+        float lightward = cloudDensity(p + stepToLight * 0.09);
+        float shade = lightward * 0.66 + cloudDensity(p + stepToLight * 0.25) * 0.63;
         float daylight = exp(-shade * 2.25);
         float silverLining = clamp((density - lightward) * 2.7, 0.0, 0.60);
         float light = clamp(daylight * 0.79 + silverLining + 0.14, 0.0, 1.0);
-        vec3 base = mix(vec3(0.29, 0.39, 0.43), vec3(0.98, 0.98, 0.97), light);
-        base = mix(base, vec3(0.49, 0.63, 0.64), nearBank ? 0.0 : 0.27);
-        float fringe = (1.0 - smoothstep(0.20, 0.62, density)) * smoothstep(0.22, 0.80, daylight);
-        float arc = (p.x - uShape.y) * 5.5 + p.y * 1.4 + p.z * 0.24;
-        vec3 pastel = 0.70 + 0.27 * cos(arc * 2.5 + vec3(0.0, 2.094, 4.189));
-        base = mix(base, pastel * 0.58 + base * 0.42, uWeather.z * fringe * 0.78);
-        float openingLight = exp(-9.0 * abs(p.x - uOpening.x) - 4.0 * abs(p.y - 0.46));
-        base += vec3(0.30, 0.19, 0.09) * openingLight * uOpening.z * (0.38 + daylight * 0.62);
+        vec3 base = mix(vec3(0.32, 0.40, 0.48), vec3(0.99, 0.985, 0.96), light);
+        base = mix(base, vec3(0.63, 0.72, 0.78), nearBank ? 0.0 : 0.27);
+        float azimuth = atan(-radial.y, -radial.x);
+        float hue = azimuth - uPhase + 0.36;
+        vec3 spectrum = 0.73 + 0.29 * cos(hue + vec3(0.0, -2.094, 2.094));
+        // Tint the cloud itself in the outer part of the light. Purely
+        // additive color saturates to white where the volume is already lit.
+        float outerColor = smoothstep(0.17, 0.58, distanceToEye);
+        float hueReach = 1.0 - smoothstep(0.60 + uWeather.z * 0.43, 0.97 + uWeather.z * 0.54, distanceToEye);
+        // Let light through the thinner edges while retaining shade inside thick clouds.
+        float cloudLight = 1.0 - smoothstep(0.49, 0.79, uv.y);
+        float transmittedLight = daylight * exp(-density * 1.65);
+        float litEdge = clamp(transmittedLight * 0.65 + silverLining, 0.0, 1.0);
+        float colorWeight = uWeather.z * outerColor * hueReach * cloudLight * (0.48 + 0.42 * litEdge);
+        vec3 tintedCloud = spectrum * (0.50 + 0.46 * light);
+        base = mix(base, tintedCloud, colorWeight);
+        float gold = eyeReach * (1.0 - outerColor * 0.72) * (0.38 + 0.62 * litEdge);
+        float iridescence = outerColor * hueReach * litEdge * 0.66;
+        vec3 scatteredLight = vec3(1.0, 0.86, 0.62) * gold + spectrum * iridescence;
+        base += (1.0 - base) * scatteredLight * uLight.w * cloudLight;
+        // Lift the colored highlights along thin cloud edges without filling the shadows.
+        float rimLight = uLight.w * cloudLight * outerColor * hueReach * litEdge * litEdge;
+        base += (spectrum - 0.44) * rimLight * 0.85;
+        vec2 openingOffset = (p.xy - uOpening.xy) * vec2(5.0, 3.6);
+        float openingLight = exp(-dot(openingOffset, openingOffset));
+        base += vec3(0.15, 0.095, 0.05) * openingLight * uOpening.z * uWeather.z * litEdge;
         vec3 fromFlash = (p - uFlash.xyz) * vec3(5.3, 3.6, 1.35);
         base += vec3(0.50, 0.61, 0.70) * exp(-dot(fromFlash, fromFlash)) * uFlash.w
           * (0.45 + daylight * 0.55);
         float alpha = 1.0 - exp(-density * stepSize * (nearBank ? 5.7 : 3.1) * uWeather.x);
-        alpha *= 1.0 - smoothstep(0.81, 0.99, uv.y);
+        alpha *= smoothstep(0.0, 0.30, uv.y) * (1.0 - smoothstep(0.61, 0.97, uv.y));
         radiance += base * alpha * transmission;
         transmission *= 1.0 - alpha;
         if (transmission < 0.025) break;
@@ -147,7 +187,7 @@
         return;
       }
       gl.useProgram(program);
-      this.uniforms = Object.fromEntries(['Resolution', 'Shape', 'Weather', 'Opening', 'Flash', 'Time', 'Steps']
+      this.uniforms = Object.fromEntries(['Resolution', 'Shape', 'Weather', 'Opening', 'Flash', 'Light', 'Phase', 'Steps']
         .map(name => [name, gl.getUniformLocation(program, 'u' + name)]));
       gl.bindTexture(gl.TEXTURE_3D, gl.createTexture());
       gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 32, 32, 32, 0, gl.RED, gl.UNSIGNED_BYTE, noiseVolume());
@@ -180,7 +220,8 @@
       gl.uniform3f(uniforms.Weather, frame.coverage, frame.growth, frame.sunny);
       gl.uniform4fv(uniforms.Opening, frame.opening);
       gl.uniform4fv(uniforms.Flash, frame.flash);
-      gl.uniform1f(uniforms.Time, frame.time);
+      gl.uniform4fv(uniforms.Light, frame.light);
+      gl.uniform1f(uniforms.Phase, frame.vortexAngle % (2 * Math.PI));
       gl.uniform1i(uniforms.Steps, quality < 1 ? 8 : 12);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return true;
